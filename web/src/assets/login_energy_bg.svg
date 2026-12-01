@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1400" preserveAspectRatio="xMidYMid slice" width="900" height="1400">
+  <defs>
+    <!-- 底色：深海军蓝 → 靛蓝，营造能源监控中心氛围 -->
+    <radialGradient id="bg" cx="50%" cy="18%" r="95%">
+      <stop offset="0%" stop-color="#123c6e"/>
+      <stop offset="42%" stop-color="#0b2447"/>
+      <stop offset="100%" stop-color="#050d1c"/>
+    </radialGradient>
+
+    <!-- 顶部辉光 -->
+    <radialGradient id="glowTop" cx="50%" cy="0%" r="70%">
+      <stop offset="0%" stop-color="#2ea8ff" stop-opacity="0.42"/>
+      <stop offset="60%" stop-color="#2ea8ff" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#2ea8ff" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- 能量流线：青 → 蓝 → 透明 -->
+    <linearGradient id="flow1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#21d4fd" stop-opacity="0"/>
+      <stop offset="35%" stop-color="#21d4fd" stop-opacity="0.95"/>
+      <stop offset="70%" stop-color="#5b8cff" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#5b8cff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="flow2" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4ade80" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#4ade80" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#21d4fd" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="flow3" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#21d4fd" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#8b5cf6" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#21d4fd" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- 柱状图渐隐 -->
+    <linearGradient id="barGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#21d4fd" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#21d4fd" stop-opacity="0.04"/>
+    </linearGradient>
+    <linearGradient id="barGrad2" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5b8cff" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#5b8cff" stop-opacity="0.03"/>
+    </linearGradient>
+
+    <!-- 极光 / 光带 -->
+    <linearGradient id="aurora" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#21d4fd" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#21d4fd" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#4ade80" stop-opacity="0"/>
+    </linearGradient>
+
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <filter id="soft2" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.2"/>
+    </filter>
+
+    <!-- 透视网格 -->
+    <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse">
+      <path d="M56 0H0V56" fill="none" stroke="#2f6fa8" stroke-opacity="0.18" stroke-width="1"/>
+    </pattern>
+    <pattern id="gridFine" width="14" height="14" patternUnits="userSpaceOnUse">
+      <path d="M14 0H0V14" fill="none" stroke="#2f6fa8" stroke-opacity="0.07" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- ===== 背景 ===== -->
+  <rect width="900" height="1400" fill="url(#bg)"/>
+  <rect width="900" height="1400" fill="url(#glowTop)"/>
+
+  <!-- 网格 -->
+  <rect y="120" width="900" height="1280" fill="url(#gridFine)"/>
+  <rect y="120" width="900" height="1280" fill="url(#grid)"/>
+
+  <!-- ===== 极光光带 ===== -->
+  <path d="M-80 380 C 200 250, 520 470, 980 300" stroke="url(#aurora)" stroke-width="120" fill="none" filter="url(#soft)" opacity="0.7"/>
+  <path d="M-80 900 C 240 780, 560 1010, 980 860" stroke="url(#aurora)" stroke-width="90" fill="none" filter="url(#soft)" opacity="0.45"/>
+
+  <!-- ===== 同心脉冲环（能源核心） ===== -->
+  <g stroke="#21d4fd" fill="none" opacity="0.5">
+    <circle cx="450" cy="470" r="86" stroke-opacity="0.5" stroke-width="1.4"/>
+    <circle cx="450" cy="470" r="140" stroke-opacity="0.3" stroke-width="1.2"/>
+    <circle cx="450" cy="470" r="200" stroke-opacity="0.18" stroke-width="1"/>
+    <circle cx="450" cy="470" r="268" stroke-opacity="0.1" stroke-width="1"/>
+  </g>
+  <circle cx="450" cy="470" r="46" fill="#21d4fd" opacity="0.16" filter="url(#soft)"/>
+  <circle cx="450" cy="470" r="20" fill="#eaf9ff" opacity="0.9" filter="url(#soft2)"/>
+
+  <!-- ===== 能量流线 ===== -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M120 470 C 260 320, 400 620, 560 470 S 760 300, 830 430" stroke="url(#flow1)" stroke-width="3" filter="url(#soft2)"/>
+    <path d="M90 620 C 250 700, 340 520, 500 620 S 700 760, 840 640" stroke="url(#flow1)" stroke-width="2.2" opacity="0.85"/>
+    <path d="M110 300 C 300 220, 420 380, 600 300 S 780 200, 850 290" stroke="url(#flow2)" stroke-width="2" opacity="0.7"/>
+    <path d="M140 820 C 330 900, 420 700, 620 800 S 790 930, 860 830" stroke="url(#flow3)" stroke-width="2.4" opacity="0.6"/>
+  </g>
+
+  <!-- 流线节点 -->
+  <g fill="#eaf9ff">
+    <circle cx="300" cy="404" r="4" opacity="0.9"/>
+    <circle cx="300" cy="404" r="9" fill="#21d4fd" opacity="0.35"/>
+    <circle cx="640" cy="382" r="3.4" opacity="0.8"/>
+    <circle cx="640" cy="382" r="8" fill="#21d4fd" opacity="0.28"/>
+    <circle cx="470" cy="632" r="3.6" opacity="0.85"/>
+    <circle cx="470" cy="632" r="9" fill="#4ade80" opacity="0.25"/>
+    <circle cx="700" cy="700" r="3" opacity="0.7"/>
+  </g>
+
+  <!-- ===== 光伏板剪影（右上） ===== -->
+  <g opacity="0.5" stroke="#7fc4e8" fill="none" stroke-width="1.2">
+    <g transform="translate(690 165) skewX(-16)">
+      <rect width="150" height="86" stroke-opacity="0.55"/>
+      <path d="M50 0V86M100 0V86M0 43H150" stroke-opacity="0.35"/>
+      <path d="M150 0 L186 -20 L186 66 L150 86" stroke-opacity="0.35"/>
+    </g>
+  </g>
+
+  <!-- ===== 风机剪影（左侧） ===== -->
+  <g transform="translate(120 175)" opacity="0.45" stroke="#7fc4e8" fill="none" stroke-width="1.4">
+    <path d="M0 120 V 0" stroke-opacity="0.6"/>
+    <g stroke-linecap="round" stroke-opacity="0.55">
+      <path d="M0 0 L -46 -22"/>
+      <path d="M0 0 L 46 -22"/>
+      <path d="M0 0 L 0 52"/>
+    </g>
+    <circle cx="0" cy="0" r="6" fill="#7fc4e8" fill-opacity="0.5" stroke="none"/>
+  </g>
+
+  <!-- ===== 能耗柱状剪影（底部） ===== -->
+  <g opacity="0.55">
+    <g fill="url(#barGrad)">
+      <rect x="70"  y="1090" width="26" height="130" rx="4"/>
+      <rect x="118" y="1042" width="26" height="178" rx="4"/>
+      <rect x="166" y="1104" width="26" height="116" rx="4"/>
+      <rect x="214" y="1000" width="26" height="220" rx="4"/>
+    </g>
+    <g fill="url(#barGrad2)">
+      <rect x="286" y="1060" width="26" height="160" rx="4"/>
+      <rect x="334" y="1012" width="26" height="208" rx="4"/>
+      <rect x="382" y="1086" width="26" height="134" rx="4"/>
+      <rect x="430" y="1030" width="26" height="190" rx="4"/>
+      <rect x="478" y="1074" width="26" height="146" rx="4"/>
+      <rect x="526" y="1018" width="26" height="202" rx="4"/>
+      <rect x="574" y="1066" width="26" height="154" rx="4"/>
+      <rect x="622" y="1036" width="26" height="184" rx="4"/>
+      <rect x="670" y="1092" width="26" height="128" rx="4"/>
+      <rect x="718" y="1050" width="26" height="170" rx="4"/>
+    </g>
+    <path d="M70 1140 H 760" stroke="#21d4fd" stroke-opacity="0.25" stroke-width="1"/>
+  </g>
+
+  <!-- ===== 折线趋势（中下部） ===== -->
+  <g transform="translate(0 0)">
+    <path d="M70 960 L 160 905 L 250 930 L 340 862 L 430 888 L 520 812 L 610 846 L 700 782 L 790 812"
+          fill="none" stroke="#21d4fd" stroke-opacity="0.65" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M70 960 L 160 905 L 250 930 L 340 862 L 430 888 L 520 812 L 610 846 L 700 782 L 790 812 L 790 1010 L 70 1010 Z"
+          fill="#21d4fd" fill-opacity="0.07"/>
+    <g fill="#eaf9ff" opacity="0.75">
+      <circle cx="340" cy="862" r="3"/>
+      <circle cx="520" cy="812" r="3"/>
+      <circle cx="700" cy="782" r="3.4"/>
+    </g>
+  </g>
+
+  <!-- ===== 飘散粒子 ===== -->
+  <g fill="#8fe8ff">
+    <circle cx="200" cy="520" r="1.8" opacity="0.55"/>
+    <circle cx="320" cy="250" r="1.5" opacity="0.45"/>
+    <circle cx="560" cy="560" r="2.2" opacity="0.5"/>
+    <circle cx="740" cy="470" r="1.6" opacity="0.4"/>
+    <circle cx="640" cy="140" r="1.4" opacity="0.35"/>
+    <circle cx="280" cy="760" r="2" opacity="0.4"/>
+    <circle cx="820" cy="700" r="1.6" opacity="0.35"/>
+    <circle cx="120" cy="900" r="1.8" opacity="0.3"/>
+  </g>
+
+  <!-- ===== 底部渐隐，压住柱状图 ===== -->
+  <linearGradient id="fadeBottom" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#050d1c" stop-opacity="0"/>
+    <stop offset="100%" stop-color="#050d1c" stop-opacity="0.95"/>
+  </linearGradient>
+  <rect y="1180" width="900" height="220" fill="url(#fadeBottom)"/>
+</svg>

@@ -1,0 +1,216 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" width="1600" height="1000">
+  <defs>
+    <!-- 底色：深墨绿→深蓝，化工装置夜景 -->
+    <radialGradient id="bg" cx="72%" cy="18%" r="90%">
+      <stop offset="0%" stop-color="#0d3a3f"/>
+      <stop offset="38%" stop-color="#08222c"/>
+      <stop offset="100%" stop-color="#040d14"/>
+    </radialGradient>
+
+    <radialGradient id="glowTop" cx="70%" cy="0%" r="62%">
+      <stop offset="0%" stop-color="#2ee8c8" stop-opacity="0.30"/>
+      <stop offset="60%" stop-color="#2ee8c8" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#2ee8c8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowWarm" cx="30%" cy="80%" r="55%">
+      <stop offset="0%" stop-color="#ffa64d" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#ffa64d" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- 装置金属色 -->
+    <linearGradient id="steel" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0f3b47"/>
+      <stop offset="45%" stop-color="#1d6472"/>
+      <stop offset="60%" stop-color="#2a8796"/>
+      <stop offset="100%" stop-color="#0c2f39"/>
+    </linearGradient>
+    <linearGradient id="steelDim" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0a2831"/>
+      <stop offset="50%" stop-color="#15505c"/>
+      <stop offset="100%" stop-color="#08222b"/>
+    </linearGradient>
+
+    <!-- 物料流：青→绿（硅油/硅烷产品色） -->
+    <linearGradient id="flow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2ee8c8" stop-opacity="0"/>
+      <stop offset="40%" stop-color="#2ee8c8" stop-opacity="0.9"/>
+      <stop offset="75%" stop-color="#7bf1a8" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#7bf1a8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="flowV" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2ee8c8" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#2ee8c8" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#2ee8c8" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="tankBody" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1a5b68" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#0a2a33" stop-opacity="0.85"/>
+    </linearGradient>
+
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+    <filter id="soft2" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.5"/>
+    </filter>
+
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse">
+      <path d="M64 0H0V64" fill="none" stroke="#2b7f8f" stroke-opacity="0.13" stroke-width="1"/>
+    </pattern>
+    <pattern id="gridFine" width="16" height="16" patternUnits="userSpaceOnUse">
+      <path d="M16 0H0V16" fill="none" stroke="#2b7f8f" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- ===== 背景 ===== -->
+  <rect width="1600" height="1000" fill="url(#bg)"/>
+  <rect width="1600" height="1000" fill="url(#glowTop)"/>
+  <rect width="1600" height="1000" fill="url(#glowWarm)"/>
+  <rect y="80" width="1600" height="920" fill="url(#gridFine)"/>
+  <rect y="80" width="1600" height="920" fill="url(#grid)"/>
+
+  <!-- ===== 远处装置群（低对比，做纵深）===== -->
+  <g opacity="0.22" fill="url(#steelDim)">
+    <rect x="1120" y="330" width="34" height="330" rx="4"/>
+    <rect x="1172" y="390" width="28" height="270" rx="4"/>
+    <rect x="1216" y="300" width="38" height="360" rx="4"/>
+    <rect x="1370" y="360" width="30" height="300" rx="4"/>
+    <rect x="1420" y="410" width="26" height="250" rx="4"/>
+    <rect x="1490" y="340" width="34" height="320" rx="4"/>
+  </g>
+
+  <!-- ===== 精馏塔 A（主塔）===== -->
+  <g>
+    <rect x="960" y="196" width="74" height="470" rx="8" fill="url(#steel)"/>
+    <!-- 塔板（横向细线暗示内部结构） -->
+    <g stroke="#3b9fae" stroke-opacity="0.35" stroke-width="1">
+      <path d="M968 230H1026M968 262H1026M968 294H1026M968 326H1026M968 358H1026M968 390H1026M968 422H1026M968 454H1026M968 486H1026M968 518H1026M968 550H1026M968 582H1026M968 614H1026"/>
+    </g>
+    <!-- 顶盖与塔顶冷凝 -->
+    <ellipse cx="997" cy="196" rx="37" ry="11" fill="#2a8796" opacity="0.9"/>
+    <rect x="978" y="150" width="38" height="46" rx="5" fill="url(#steelDim)"/>
+    <rect x="966" y="126" width="62" height="26" rx="6" fill="url(#steel)" opacity="0.85"/>
+    <!-- 塔顶蒸汽 -->
+    <g stroke="#bff6ea" stroke-opacity="0.35" stroke-width="1.6" fill="none" filter="url(#soft2)">
+      <path d="M994 122c-10-16 6-24-2-40M1006 120c8-14-6-22 2-38"/>
+    </g>
+    <!-- 侧线采出管 -->
+    <g stroke="#2ee8c8" stroke-opacity="0.5" stroke-width="3" fill="none">
+      <path d="M1034 300h58v42"/>
+      <path d="M1034 420h74v46"/>
+      <path d="M960 500h-60v58"/>
+    </g>
+  </g>
+
+  <!-- ===== 精馏塔 B（次塔）===== -->
+  <g>
+    <rect x="1092" y="286" width="58" height="380" rx="7" fill="url(#steelDim)"/>
+    <g stroke="#3b9fae" stroke-opacity="0.28" stroke-width="1">
+      <path d="M1098 318H1144M1098 350H1144M1098 382H1144M1098 414H1144M1098 446H1144M1098 478H1144M1098 510H1144M1098 542H1144M1098 574H1144M1098 606H1144"/>
+    </g>
+    <ellipse cx="1121" cy="286" rx="29" ry="9" fill="#15505c" opacity="0.9"/>
+  </g>
+
+  <!-- ===== 反应釜组（左）===== -->
+  <g>
+    <!-- 釜体 -->
+    <rect x="300" y="420" width="132" height="176" rx="16" fill="url(#steel)"/>
+    <ellipse cx="366" cy="420" rx="66" ry="18" fill="#2a8796" opacity="0.75"/>
+    <!-- 搅拌电机与轴 -->
+    <rect x="352" y="356" width="28" height="52" rx="4" fill="url(#steelDim)"/>
+    <rect x="344" y="344" width="44" height="18" rx="5" fill="#2a8796" opacity="0.8"/>
+    <path d="M366 420v130" stroke="#8fd8e6" stroke-opacity="0.4" stroke-width="3"/>
+    <g stroke="#8fd8e6" stroke-opacity="0.35" stroke-width="2.5">
+      <path d="M338 500h56M344 476h44M350 524h32"/>
+    </g>
+    <!-- 夹套环 -->
+    <g stroke="#3b9fae" stroke-opacity="0.4" stroke-width="2" fill="none">
+      <path d="M300 470h132M300 520h132"/>
+    </g>
+
+    <!-- 第二台釜（靠后） -->
+    <rect x="452" y="470" width="98" height="126" rx="13" fill="url(#steelDim)"/>
+    <ellipse cx="501" cy="470" rx="49" ry="13" fill="#15505c" opacity="0.8"/>
+    <rect x="490" y="424" width="22" height="40" rx="3" fill="url(#steelDim)"/>
+  </g>
+
+  <!-- ===== 储罐区（右下）===== -->
+  <g>
+    <!-- 立式罐 -->
+    <rect x="640" y="486" width="96" height="180" rx="10" fill="url(#tankBody)"/>
+    <ellipse cx="688" cy="486" rx="48" ry="14" fill="#2a8796" opacity="0.55"/>
+    <path d="M640 520h96M640 600h96" stroke="#3b9fae" stroke-opacity="0.3" stroke-width="1.5"/>
+    <!-- 球罐 -->
+    <circle cx="820" cy="576" r="62" fill="url(#tankBody)" stroke="#2a8796" stroke-opacity="0.5" stroke-width="2"/>
+    <path d="M758 576h124M820 514v124" stroke="#3b9fae" stroke-opacity="0.25" stroke-width="1.5"/>
+    <!-- 罐顶护栏 -->
+    <g stroke="#8fd8e6" stroke-opacity="0.22" stroke-width="1.4">
+      <path d="M640 470h96M820 500h0"/>
+    </g>
+  </g>
+
+  <!-- ===== 管廊与物料流 ===== -->
+  <g fill="none" stroke-linecap="round">
+    <!-- 主物料流：反应釜 → 精馏塔 -->
+    <path d="M432 540 C 560 540, 640 470, 800 470 C 880 470, 900 400, 960 400"
+          stroke="url(#flow)" stroke-width="3.4" filter="url(#soft2)"/>
+    <!-- 精馏塔 → 成品罐 -->
+    <path d="M1034 420 C 1080 480, 1000 520, 960 560 C 900 610, 880 640, 820 640"
+          stroke="url(#flow)" stroke-width="2.6" opacity="0.8"/>
+    <!-- 塔顶回流 -->
+    <path d="M997 150 C 930 120, 880 170, 860 240 C 845 300, 880 330, 960 330"
+          stroke="url(#flowV)" stroke-width="2.2" opacity="0.55"/>
+  </g>
+
+  <!-- 管线节点 -->
+  <g fill="#bff6ea">
+    <circle cx="560" cy="512" r="3.4" opacity="0.8"/>
+    <circle cx="560" cy="512" r="8" fill="#2ee8c8" opacity="0.25"/>
+    <circle cx="800" cy="470" r="3" opacity="0.75"/>
+    <circle cx="900" cy="470" r="7" fill="#2ee8c8" opacity="0.2"/>
+    <circle cx="960" cy="560" r="3.2" opacity="0.7"/>
+  </g>
+
+  <!-- ===== 硅氧烷分子结构（右上角，装饰）===== -->
+  <g transform="translate(1268 168)" opacity="0.34" fill="none" stroke="#7bf1a8" stroke-width="1.6">
+    <!-- Si-O-Si 链的六边形骨架 -->
+    <g>
+      <polygon points="0,-42 36,-21 36,21 0,42 -36,21 -36,-21"/>
+      <polygon points="72,-21 108,0 108,42 72,63 36,42 36,0" opacity="0.6"/>
+      <circle cx="0" cy="0" r="5" fill="#7bf1a8" stroke="none" opacity="0.8"/>
+      <circle cx="72" cy="21" r="4" fill="#2ee8c8" stroke="none" opacity="0.7"/>
+      <circle cx="-36" cy="-21" r="3" fill="#2ee8c8" stroke="none" opacity="0.6"/>
+      <circle cx="108" cy="0" r="3" fill="#2ee8c8" stroke="none" opacity="0.6"/>
+    </g>
+    <!-- 侧链 -->
+    <g stroke-opacity="0.5">
+      <path d="M0-42v-18M36-21l16-9M-36-21l-16-9M36 21l16 9M-36 21l-16 9M0 42v16"/>
+    </g>
+  </g>
+
+  <!-- ===== 光带 ===== -->
+  <path d="M-60 300 C 320 190, 620 400, 1060 240" stroke="#2ee8c8" stroke-opacity="0.09"
+        stroke-width="130" fill="none" filter="url(#soft)"/>
+  <path d="M-60 760 C 340 660, 700 860, 1180 700" stroke="#ffa64d" stroke-opacity="0.05"
+        stroke-width="100" fill="none" filter="url(#soft)"/>
+
+  <!-- ===== 飘散粒子（数据点）===== -->
+  <g fill="#8fe8d8">
+    <circle cx="220" cy="280" r="1.9" opacity="0.45"/>
+    <circle cx="540" cy="230" r="1.5" opacity="0.35"/>
+    <circle cx="760" cy="330" r="2.1" opacity="0.4"/>
+    <circle cx="1180" cy="250" r="1.6" opacity="0.35"/>
+    <circle cx="1420" cy="220" r="1.8" opacity="0.3"/>
+    <circle cx="300" cy="680" r="1.7" opacity="0.3"/>
+    <circle cx="980" cy="740" r="1.5" opacity="0.26"/>
+    <circle cx="1340" cy="620" r="1.9" opacity="0.28"/>
+  </g>
+
+  <!-- ===== 底部渐隐，压住装置脚部 ===== -->
+  <linearGradient id="fadeBottom" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#040d14" stop-opacity="0"/>
+    <stop offset="100%" stop-color="#040d14" stop-opacity="0.96"/>
+  </linearGradient>
+  <rect y="700" width="1600" height="300" fill="url(#fadeBottom)"/>
+</svg>
