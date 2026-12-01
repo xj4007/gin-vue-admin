@@ -42,3 +42,12 @@ web/pnpm-lock.yaml
 *.sqlite
 *.sqlite3
 worktrees/
+
+# 本地业务数据（客户数据/临时包，体量大，不入库）
+/business/
+
+# 本地运行日志
+/log/
+
+# AgentTeams 本地运行状态
+/.agent-teams/
