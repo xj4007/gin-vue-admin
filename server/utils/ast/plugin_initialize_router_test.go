@@ -67,9 +67,14 @@ func TestPluginInitializeRouter_Injection(t *testing.T) {
 				LeftRouterGroupName:  tt.fields.LeftRouterGroupName,
 				RightRouterGroupName: tt.fields.RightRouterGroupName,
 			}
+			// 素材缺失就跳过（plugin/gva 不随仓库分发），避免 nil AST 空指针
+			requireFixture(t, a.Path)
+			// 在临时副本上做注入/回滚，别动仓库里的真实文件
+			a.Path = copyFixture(t, a.Path)
 			file, err := a.Parse(a.Path, nil)
 			if err != nil {
 				t.Errorf("Parse() error = %v, wantErr %v", err, tt.wantErr)
+				return
 			}
 			a.Injection(file)
 			err = a.Format(a.Path, nil, file)
@@ -141,9 +146,14 @@ func TestPluginInitializeRouter_Rollback(t *testing.T) {
 				LeftRouterGroupName:  tt.fields.LeftRouterGroupName,
 				RightRouterGroupName: tt.fields.RightRouterGroupName,
 			}
+			// 素材缺失就跳过（plugin/gva 不随仓库分发），避免 nil AST 空指针
+			requireFixture(t, a.Path)
+			// 在临时副本上做注入/回滚，别动仓库里的真实文件
+			a.Path = copyFixture(t, a.Path)
 			file, err := a.Parse(a.Path, nil)
 			if err != nil {
 				t.Errorf("Parse() error = %v, wantErr %v", err, tt.wantErr)
+				return
 			}
 			a.Rollback(file)
 			err = a.Format(a.Path, nil, file)

@@ -97,9 +97,15 @@ func TestPluginEnter_Injection(t *testing.T) {
 				PackageName:     tt.fields.PackageName,
 				ServiceName:     tt.fields.ServiceName,
 			}
+			// 素材缺失就跳过：GVA 的示例插件目录 plugin/gva 不随仓库分发，
+			// 缺了会 Parse 失败、拿到 nil AST，后面 Injection 直接空指针
+			requireFixture(t, a.Path)
+			// 在临时副本上做注入/回滚，别动仓库里的真实文件
+			a.Path = copyFixture(t, a.Path)
 			file, err := a.Parse(a.Path, nil)
 			if err != nil {
 				t.Errorf("Parse() error = %v, wantErr %v", err, tt.wantErr)
+				return
 			}
 			a.Injection(file)
 			err = a.Format(a.Path, nil, file)
@@ -186,9 +192,14 @@ func TestPluginEnter_Rollback(t *testing.T) {
 				PackageName:     tt.fields.PackageName,
 				ServiceName:     tt.fields.ServiceName,
 			}
+			// 素材缺失就跳过（plugin/gva 不随仓库分发），避免 nil AST 空指针
+			requireFixture(t, a.Path)
+			// 在临时副本上做注入/回滚，别动仓库里的真实文件
+			a.Path = copyFixture(t, a.Path)
 			file, err := a.Parse(a.Path, nil)
 			if err != nil {
 				t.Errorf("Parse() error = %v, wantErr %v", err, tt.wantErr)
+				return
 			}
 			a.Rollback(file)
 			err = a.Format(a.Path, nil, file)

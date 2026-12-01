@@ -10,19 +10,21 @@ import (
 // 测试 MCP 客户端连接
 func TestMcpClientConnection(t *testing.T) {
 	c, err := NewClient("http://localhost:8888/sse", "test-client", "1.0.0", "gin-vue-admin MCP服务")
-	defer c.Close()
 	if err != nil {
-		t.Fatalf(err.Error())
+		// 连不上 MCP 服务（本地没起 8888）时跳过，不算失败
+		t.Skipf("MCP 服务不可用，跳过: %v", err)
 	}
+	defer c.Close()
 }
 
 func TestTools(t *testing.T) {
 	t.Run("currentTime", func(t *testing.T) {
 		c, err := NewClient("http://localhost:8888/sse", "test-client", "1.0.0", "gin-vue-admin MCP服务")
-		defer c.Close()
 		if err != nil {
-			t.Fatalf("Failed to create client: %v", err)
+			// 本机没起 MCP 服务时跳过，不算测试失败
+			t.Skipf("MCP 服务不可用，跳过: %v", err)
 		}
+		defer c.Close()
 		ctx := context.Background()
 
 		request := mcp.CallToolRequest{}
@@ -49,10 +51,11 @@ func TestTools(t *testing.T) {
 	t.Run("getNickname", func(t *testing.T) {
 
 		c, err := NewClient("http://localhost:8888/sse", "test-client", "1.0.0", "gin-vue-admin MCP服务")
-		defer c.Close()
 		if err != nil {
-			t.Fatalf("Failed to create client: %v", err)
+			// 本机没起 MCP 服务时跳过，不算测试失败
+			t.Skipf("MCP 服务不可用，跳过: %v", err)
 		}
+		defer c.Close()
 		ctx := context.Background()
 
 		// Initialize
@@ -92,10 +95,11 @@ func TestTools(t *testing.T) {
 
 func TestGetTools(t *testing.T) {
 	c, err := NewClient("http://localhost:8888/sse", "test-client", "1.0.0", "gin-vue-admin MCP服务")
-	defer c.Close()
 	if err != nil {
-		t.Fatalf("Failed to create client: %v", err)
+		// 本机没起 MCP 服务时跳过，不算测试失败
+		t.Skipf("MCP 服务不可用，跳过: %v", err)
 	}
+	defer c.Close()
 	ctx := context.Background()
 
 	toolsRequest := mcp.ListToolsRequest{}

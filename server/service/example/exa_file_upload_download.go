@@ -46,9 +46,12 @@ func (e *FileUploadAndDownloadService) DeleteFile(file example.ExaFileUploadAndD
 	if err != nil {
 		return
 	}
-	oss := upload.NewOss()
-	if err = oss.DeleteFile(fileFromDb.Key); err != nil {
-		return errors.New("文件删除失败")
+	// 通过 importURL 导入的远程文件没有 key，只删数据库记录即可。
+	if fileFromDb.Key != "" {
+		oss := upload.NewOss()
+		if err = oss.DeleteFile(fileFromDb.Key); err != nil {
+			return errors.New("文件删除失败")
+		}
 	}
 	err = global.GVA_DB.Where("id = ?", file.ID).Unscoped().Delete(&file).Error
 	return err

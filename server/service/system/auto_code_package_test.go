@@ -5,11 +5,23 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/flipped-aurora/gin-vue-admin/server/global"
+
 	model "github.com/flipped-aurora/gin-vue-admin/server/model/system"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/system/request"
 )
 
+// 该测试依赖 global.GVA_DB（会往库里查模板），
+// 单跑 go test 时数据库没初始化，直接跳过而不是空指针崩溃。
+func requireDB(t *testing.T) {
+	t.Helper()
+	if global.GVA_DB == nil {
+		t.Skip("未初始化 global.GVA_DB，跳过依赖数据库的测试")
+	}
+}
+
 func Test_autoCodePackage_Create(t *testing.T) {
+	requireDB(t)
 	type args struct {
 		ctx  context.Context
 		info *request.SysAutoCodePackageCreate
@@ -53,6 +65,7 @@ func Test_autoCodePackage_Create(t *testing.T) {
 }
 
 func Test_autoCodePackage_templates(t *testing.T) {
+	requireDB(t)
 	type args struct {
 		ctx       context.Context
 		entity    model.SysAutoCodePackage
@@ -94,10 +107,10 @@ func Test_autoCodePackage_templates(t *testing.T) {
 				return
 			}
 			for key, value := range gotCode {
-				t.Logf("\n")
-				t.Logf(key)
-				t.Logf(value)
-				t.Logf("\n")
+				t.Log("")
+				t.Log(key)
+				t.Log(value)
+				t.Log("")
 			}
 			t.Log(gotCreates)
 			if !reflect.DeepEqual(gotEnter, tt.wantEnter) {

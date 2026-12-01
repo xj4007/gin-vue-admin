@@ -74,6 +74,23 @@ func (operationRecordService *OperationRecordService) GetSysOperationRecordInfoL
 	if info.Status != 0 {
 		db = db.Where("status = ?", info.Status)
 	}
+	// 业务语义筛选：模块 / 动作 / 结果
+	if info.Module != "" {
+		db = db.Where("module LIKE ?", "%"+info.Module+"%")
+	}
+	if info.Action != "" {
+		db = db.Where("action = ?", info.Action)
+	}
+	if info.Result != "" {
+		db = db.Where("result = ?", info.Result)
+	}
+	// 时间区间（含结束日当天）
+	if info.StartTime != "" {
+		db = db.Where("created_at >= ?", info.StartTime+" 00:00:00")
+	}
+	if info.EndTime != "" {
+		db = db.Where("created_at <= ?", info.EndTime+" 23:59:59")
+	}
 	err = db.Count(&total).Error
 	if err != nil {
 		return

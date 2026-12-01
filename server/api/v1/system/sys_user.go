@@ -2,6 +2,7 @@ package system
 
 import (
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
@@ -65,17 +66,25 @@ func (b *BaseApi) Login(c *gin.Context) {
 	u := &system.SysUser{Username: l.Username, Password: l.Password}
 	user, err := userService.Login(u)
 	if err != nil {
-		global.GVA_LOG.Error("登陆失败! 用户名不存在或者密码错误!", zap.Error(err))
+		global.GVA_LOG.Error("登陆失败!", zap.Error(err))
 		// 验证码次数+1
 		global.BlackCache.Increment(key, 1)
-		response.FailWithMessage("用户名不存在或者密码错误", c)
+
+		// 分清「密码错」和「数据库掉线」。
+		// GVA 原来一律回「用户名不存在或者密码错误」，但 MySQL 没起来时
+		// 这个提示会让人反复试密码，实际该去查数据库。
+		msg := "用户名不存在或者密码错误"
+		if isDBUnavailable(err) {
+			msg = "数据库连接失败，请检查 MySQL 服务是否已启动（不是密码问题）"
+		}
+		response.FailWithMessage(msg, c)
 		// 记录登录失败日志
 		loginLogService.CreateLoginLog(system.SysLoginLog{
 			Username:     l.Username,
 			Ip:           c.ClientIP(),
 			Agent:        c.Request.UserAgent(),
 			Status:       false,
-			ErrorMessage: "用户名不存在或者密码错误",
+			ErrorMessage: msg,
 		})
 		return
 	}
@@ -513,4 +522,27 @@ func (b *BaseApi) ResetPassword(c *gin.Context) {
 		return
 	}
 	response.OkWithMessage("重置成功", c)
+}
+
+
+// isDBUnavailable 判断错误是不是「数据库连不上」这类基础设施问题。
+//
+// 只匹配驱动返回的连接类错误文本，不做通用错误分类——
+// 目的很单纯：登录失败时别把 MySQL 掉线误报成密码错误。
+func isDBUnavailable(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	for _, kw := range []string{
+		"connection refused", "connect: connection", "dial tcp",
+		"bad connection", "invalid connection", "no such host",
+		"driver: bad connection", "connection reset",
+		"doesn't exist",
+	} {
+		if strings.Contains(msg, kw) {
+			return true
+		}
+	}
+	return false
 }

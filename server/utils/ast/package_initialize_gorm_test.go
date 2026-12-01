@@ -75,6 +75,8 @@ func TestPackageInitializeGorm_Injection(t *testing.T) {
 				PackageName: tt.fields.PackageName,
 				IsNew:       tt.fields.IsNew,
 			}
+			// 在临时副本上做注入/回滚，别动仓库里的真实文件
+			a.Path = copyFixture(t, a.Path)
 			file, err := a.Parse(a.Path, nil)
 			if err != nil {
 				t.Errorf("Parse() error = %v, wantErr %v", err, tt.wantErr)
@@ -157,6 +159,8 @@ func TestPackageInitializeGorm_Rollback(t *testing.T) {
 				PackageName: tt.fields.PackageName,
 				IsNew:       tt.fields.IsNew,
 			}
+			// 在临时副本上做注入/回滚，别动仓库里的真实文件
+			a.Path = copyFixture(t, a.Path)
 			file, err := a.Parse(a.Path, nil)
 			if err != nil {
 				t.Errorf("Parse() error = %v, wantErr %v", err, tt.wantErr)

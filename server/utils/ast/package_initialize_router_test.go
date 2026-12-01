@@ -69,6 +69,8 @@ func TestPackageInitializeRouter_Injection(t *testing.T) {
 				LeftRouterGroupName:  "privateGroup",
 				RightRouterGroupName: "publicGroup",
 			}
+			// 在临时副本上做注入/回滚，别动仓库里的真实文件
+			a.Path = copyFixture(t, a.Path)
 			file, err := a.Parse(a.Path, nil)
 			if err != nil {
 				t.Errorf("Parse() error = %v, wantErr %v", err, tt.wantErr)
@@ -144,6 +146,8 @@ func TestPackageInitializeRouter_Rollback(t *testing.T) {
 				FunctionName:    tt.fields.FunctionName,
 				RouterGroupName: tt.fields.RouterGroupName,
 			}
+			// 在临时副本上做注入/回滚，别动仓库里的真实文件
+			a.Path = copyFixture(t, a.Path)
 			file, err := a.Parse(a.Path, nil)
 			if err != nil {
 				t.Errorf("Parse() error = %v, wantErr %v", err, tt.wantErr)

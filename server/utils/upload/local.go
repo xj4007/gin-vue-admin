@@ -91,17 +91,17 @@ func (*Local) DeleteFile(key string) error {
 
 	p := filepath.Join(global.GVA_CONFIG.Local.StorePath, key)
 
-	// 检查文件是否存在
-	if _, err := os.Stat(p); os.IsNotExist(err) {
-		return errors.New("文件不存在")
-	}
-
 	// 使用文件锁防止并发删除
 	mu.Lock()
 	defer mu.Unlock()
 
 	err := os.Remove(p)
 	if err != nil {
+		// 文件已经不在了（例如换机/重建卷后只迁了数据库）也视为删除成功，
+		// 否则数据库里的孤儿记录永远删不掉。
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
 		return errors.New("文件删除失败: " + err.Error())
 	}
 

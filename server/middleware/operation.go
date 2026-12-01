@@ -32,7 +32,9 @@ func OperationRecord() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var body []byte
 		var userId int
-		if c.Request.Method != http.MethodGet {
+		isMultipart := strings.Contains(c.GetHeader("Content-Type"), "multipart/form-data")
+		// 文件内容不进日志，也不在处理器应用上传限制前提前读入内存。
+		if c.Request.Method != http.MethodGet && !isMultipart {
 			var err error
 			body, err = io.ReadAll(c.Request.Body)
 			if err != nil {
@@ -40,7 +42,7 @@ func OperationRecord() gin.HandlerFunc {
 			} else {
 				c.Request.Body = io.NopCloser(bytes.NewBuffer(body))
 			}
-		} else {
+		} else if c.Request.Method == http.MethodGet {
 			query := c.Request.URL.RawQuery
 			query, _ = url.QueryUnescape(query)
 			split := strings.Split(query, "&")
@@ -73,7 +75,7 @@ func OperationRecord() gin.HandlerFunc {
 		}
 
 		// 上传文件时候 中间件日志进行裁断操作
-		if strings.Contains(c.GetHeader("Content-Type"), "multipart/form-data") {
+		if isMultipart {
 			record.Body = "[文件]"
 		} else {
 			if len(body) > bufferSize {
@@ -97,6 +99,13 @@ func OperationRecord() gin.HandlerFunc {
 		record.Status = c.Writer.Status()
 		record.Latency = latency
 		record.Resp = writer.body.String()
+
+		// 补业务语义：模块 / 动作 / 操作对象 / 结果。
+		// 放在 c.Next() 之后算，因为「成功还是失败」要看响应内容。
+		record.Module = ParseModule(record.Path)
+		record.Action = ParseAction(record.Path, record.Method)
+		record.Target = ParseTarget(record.Body, record.Path, c.Request.URL.RawQuery)
+		record.Result = ParseResult(record.Status, record.Resp)
 
 		if strings.Contains(c.Writer.Header().Get("Pragma"), "public") ||
 			strings.Contains(c.Writer.Header().Get("Expires"), "0") ||

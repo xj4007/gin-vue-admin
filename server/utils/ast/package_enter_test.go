@@ -67,6 +67,8 @@ func TestPackageEnter_Rollback(t *testing.T) {
 				PackageName:       tt.fields.PackageName,
 				PackageStructName: tt.fields.PackageStructName,
 			}
+			// 在临时副本上做注入/回滚，别动仓库里的真实文件
+			a.Path = copyFixture(t, a.Path)
 			file, err := a.Parse(a.Path, nil)
 			if err != nil {
 				t.Errorf("Parse() error = %v, wantErr %v", err, tt.wantErr)
@@ -140,6 +142,8 @@ func TestPackageEnter_Injection(t *testing.T) {
 				PackageName:       tt.fields.PackageName,
 				PackageStructName: tt.fields.PackageStructName,
 			}
+			// 在临时副本上做注入/回滚，别动仓库里的真实文件
+			a.Path = copyFixture(t, a.Path)
 			file, err := a.Parse(a.Path, nil)
 			if err != nil {
 				t.Errorf("Parse() error = %v, wantErr %v", err, tt.wantErr)

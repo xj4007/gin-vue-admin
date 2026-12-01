@@ -37,9 +37,16 @@ func TestPluginInitialize_Injection(t *testing.T) {
 				PluginPath: tt.fields.PluginPath,
 				ImportPath: tt.fields.ImportPath,
 			}
+			// 素材缺失就跳过；存在则复制到临时目录再操作，
+			// 否则会往仓库里的 plugin/register.go 写导入
+			requireFixture(t, a.Path)
+			a.Path = copyFixture(t, a.Path)
+			a.PluginPath = copyFixture(t, a.PluginPath)
+
 			file, err := a.Parse("", nil)
 			if err != nil {
 				t.Errorf("Parse() error = %v, wantErr %v", err, tt.wantErr)
+				return
 			}
 			a.Injection(file)
 			err = a.Format("", nil, file)
@@ -86,9 +93,14 @@ func TestPluginInitialize_Rollback(t *testing.T) {
 				StructName:  "Plugin",
 				PackageName: "gva",
 			}
+			requireFixture(t, a.Path)
+			a.Path = copyFixture(t, a.Path)
+			a.PluginPath = copyFixture(t, a.PluginPath)
+
 			file, err := a.Parse("", nil)
 			if err != nil {
 				t.Errorf("Parse() error = %v, wantErr %v", err, tt.wantErr)
+				return
 			}
 			a.Rollback(file)
 			err = a.Format("", nil, file)

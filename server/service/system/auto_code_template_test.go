@@ -9,6 +9,7 @@ import (
 )
 
 func Test_autoCodeTemplate_Create(t *testing.T) {
+	requireDB(t)
 	type args struct {
 		ctx  context.Context
 		info request.AutoCode
@@ -31,6 +32,7 @@ func Test_autoCodeTemplate_Create(t *testing.T) {
 }
 
 func Test_autoCodeTemplate_Preview(t *testing.T) {
+	requireDB(t)
 	type args struct {
 		ctx  context.Context
 		info request.AutoCode
