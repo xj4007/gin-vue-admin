@@ -226,37 +226,3 @@ swag init
 3. **golang基础教学视频**: [bilibili](https://space.bilibili.com/322210472/channel/detail?cid=108884)
 4. **gin框架基础教学**: [bilibili](https://space.bilibili.com/322210472/channel/detail?cid=126418&ctype=0)
 5. **gin-vue-admin 版本更新介绍视频**: [bilibili](https://www.bilibili.com/video/BV1kv4y1g7nT)
-
-## 7. 联系方式
-
-- **QQ交流群**: `971857775`
-- **[关于我们](https://www.gin-vue-admin.com/about/join.html)**
-
-### 微信交流群
-
-<img width="150" src="http://qmplusimg.henrongyi.top/qrjjz.png"> 
-
-防止广告进群，添加微信，输入以下代码执行结果（请勿转码为string）：
-
-```go
-str := "5Yqg5YWlR1ZB5Lqk5rWB576k"
-decodeBytes, err := base64.StdEncoding.DecodeString(str)
-fmt.Println(decodeBytes, err)
-```
-
-## 8. 贡献者
-
-感谢您对gin-vue-admin的贡献!
-
-<a href="https://openomy.app/github/flipped-aurora/gin-vue-admin" target="_blank" style="display: block; width: 100%;" align="center">
-  <img src="https://openomy.app/svg?repo=flipped-aurora/gin-vue-admin&chart=bubble&latestMonth=3" target="_blank" alt="Contribution Leaderboard" style="display: block; width: 100%;" />
-</a>
-
-## 9. 捐赠
-
-如果你觉得这个项目对你有帮助，你可以请作者喝饮料 :tropical_drink: [点我](https://www.gin-vue-admin.com/coffee/index.html)
-
-## 10. 注意事项
-
-请遵守 Apache License 2.0，并按许可证要求保留适用的版权、专利、商标和归属声明。
-授权版功能与官方商业支持请通过[商业授权页面](https://plugin.gin-vue-admin.com/license)获取。

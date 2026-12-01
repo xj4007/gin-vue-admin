@@ -1,0 +1,107 @@
+# 能碳管理平台
+
+## 基本信息
+
+- 提出日期：2025-10（甲方提供 `business/2026--能碳管理平台_基础数据模板_v2(2).xlsx`）
+- 当前状态：`active`
+- 需求类型：新建业务平台（基于 gin-vue-admin）
+- 优先级：高
+- 需求文件：`aiDoc/memory/business/active/energy-carbon-platform.md`
+
+## 用户原始意图摘要
+
+基于 gin-vue-admin 开发一套能碳管理平台，覆盖能源/碳排数据管理、统计分析、报警、报表，并提供 3D 驾驶舱；交付标准是“客户拿到能对上需求、能演示”。
+
+## 工艺路线工序步骤需求（2026-11-21）
+
+- 标准时长、温度和压力可填写区间；客户样例包含「连续」、带单位的区间，温度也可直接输入文字。
+- 工序设备类型需要有新增和编辑入口，优先在现有字典管理配置。
+
+## 甲方模板 ↔ 系统模块映射
+
+| 模板 sheet | 业务对象 | 说明 |
+| --- | --- | --- |
+| 1.企业基本信息 | 企业档案（单条） | 行业/规模/人数/联系人/电压等级/变压器台数/装机容量/面积拆分 |
+| 2.部门信息 | 部门树 | 上级部门 → parent_id |
+| 3.区域建筑信息 | 区域/建筑 | 归属部门、面积、区域类型；3D 厂区的数据源 |
+| 4.人员信息 | 人员/责任人 | 工号、部门、职务；与 sys_users 关联 |
+| 5.设备信息 | 设备台账 | 部门、区域、额定功率、设备类型 |
+| 6.能源价格方案 | 价格方案 + 分时时段 | 电为复费率（尖/峰/平/谷），其他为单一费率 |
+| 7.计量仪表信息 | 仪表台账 | 类型（电/水/气）、绑部门/区域/设备、安装位置 |
+| 8.报警阈值配置 | 报警规则 | 用能/碳排（日/月/年上限）、设备（上/下限） |
+| 9.排放因子配置 | 排放因子 | 能源类型 → 因子、单位、来源；需按生效日期版本化 |
+| 11.光伏设备信息 | 光伏设备 | 仅有容量，缺发电量 |
+| 12.每日用量数据 | 能源日用量 | **仅全厂合计 + 日期**，无部门/区域/设备维度 |
+| 13.仪表板KPI目标 | KPI 目标 | 模板 `使用说明` 提到但实际缺表 |
+| 14.系统配置 | 系统参数 | 同上缺表，可直接用 `sys_params` |
+
+## 已确认约束
+
+- 技术栈沿用 gin-vue-admin：Go(Gin) + Vue3(Vite) + MySQL，分层 `Router -> API -> Service -> Model`
+- 统计口径以甲方模板为准，不做额外业务发明
+- 3D 场景只做展示与下钻，不做真数字孪生（无 BIM/模型输入）
+- **基础表复用 GVA 现有能力**（用户/角色/菜单/字典/参数/操作日志全部不重做）；甲方 Excel 中的人员、部门、角色信息仅作参考，不作为独立 CRUD 需求
+- **GVA 2.9.2 没有部门模块**（已核实 `server/model/system/` 无 `sys_department`，`web/src/view/superAdmin/` 无部门页），因此 `ent_department` 是唯一自建的组织类基础表；人员用 `sys_users`，只建 `ent_user_dept`（user_id + dept_id + position）做归属映射
+- 用量数据先按“全厂总量 + 面积占比分摊”，表已预留可空的 dept_id/area_id/device_id，升级不需迁移
+- 3D 做 echarts-gl 立体图表 + 原生 three.js 厂区场景
+- 设备异常报警只做配置界面占位，标注待仪表接入
+- 部署形态：Docker Compose 私有化
+
+## 模板存在的关键缺口（需甲方确认后才能定口径）
+
+1. **用量数据颗粒度不足**：`12.每日用量数据` 只有日期 + 4 类能源总量，但报表要求按部门/区域/设备排名与占比。需确认是补录维度数据，还是总量 + 分摊系数。
+2. **设备异常报警无数据源**：功率因数、电压、电流在模板中没有任何采集数据，只有“每日用量”。这 4 条阈值目前无法触发。
+3. **复费率电费无法精确计算**：只有日总电量，没有分时段电量，尖峰平谷电费只能估算。
+4. **蒸汽口径不一致**：价格方案按“元/吨”，排放因子按 `kgCO₂/kg`，用量表无蒸汽数据。
+5. **生物质是否计入碳排**：模板给了 1.8 kgCO₂/吨 因子，但生物质常按碳中和处理；影响年度碳排总量口径。
+6. **排放范围划分未定义**：需明确范围1（气/油/煤/生物质）、范围2（外购电/蒸汽），水按客户口径单列或归范围3。
+
+## 当前进展
+
+- 已完成需求与模板分析，输出功能清单、3D 方案选型与工作量估算
+- 完整实施计划已落盘：`docs/energy-carbon-platform.md`
+- **Phase 1 已完成并验证**：插件骨架、15 张表、部门树 CRUD + 删除保护 + 防成环、部门数据权限、7 个字典、8 条默认因子、三级菜单；后端 `go build` 通过、5 个单测通过、MySQL 8 真实建表通过、`vite build` 通过
+- **Phase 2 已完成并验证**：企业档案/部门+成员/区域/设备/仪表/价格方案+分时时段/排放因子/KPI 目标 共 8 模块 CRUD；甲方真实模板一键导入（含预检）实测 126 行全部成功。实现上抽了通用层：后端 `api.MasterRoutes` 同时驱动路由与 Casbin 权限注册，`service/crud.go` 泛型 CRUD，前端 `components/masterCrud` 配置驱动列表页，8 个页面各只有一个 config 对象
+- 已知：甲方模板的企业基本信息页「填写值」列是空的（示例在最后一列），导入不会带入企业档案，需在页面填写
+- **Phase 3 已完成并验证**：用量批量录入（日期区间 × 能源类型的表格，upsert 覆盖）、用量明细 CRUD、光伏设备台账、光伏发电量批量录入（自用+上网不能超发电量）；新增 6 个单测，共 11 个全过
+- 设计决定：原始用量表不套部门数据权限（当前只有一个维度），部门级权限留到 Phase 4 分析层分摊后再生效
+- **碳相关业务已确认不做**：无碳核算/碳报告/排放范围/碳排分析页；`ent_factor` 只用于折标煤系数（CO₂ 列保留但不使用）；导入时跳过模板里 3 条「碳排放超标」报警规则；KPI 目标类型去掉碳排
+- **Phase 4 已完成并验证**：能耗分析 + 费用分析 2 页（KPI 卡片、趋势双轴、能源构成饼图、部门/区域排名、费用构成、电价时段结构）；后端 5 个只读接口 `analysis/overview|trend|ranking|cost|target`。新增 7 个单测（加权均价 0.476、生物质 kgce/kg→吨 ×1000、聚合 tce/费用、部门分摊含子部门、排名合计等于全厂、同比 +25%、趋势按月分组），共 18 个全过
+- 分析层设计：`analysis/tou`（尖峰平谷电量）**不做** —— 只有日总电量，算不出分时电量，不编造数据，只展示电价时段结构与加权均价
+- **Phase 5 已完成并验证**：报警规则 CRUD（用能超标/设备异常）、报警记录列表与处理流程（确认/处理/关闭）、手动扫描接口、每天 00:10 的 cron 扫描；新增 7 个单测，共 26 个全过
+- 报警范围收窄：只扫「用能超标」；设备异常规则可配但永不触发（列表标「未接入数据源」）；**邮件通知不做**（私有化无 SMTP），通知只做站内；顶部全局铃铛需改 GVA 公共 header，放 P7 大屏里展示
+- **Phase 6 已完成并验证**：报表中心（月度能耗按部门/区域、年度能耗、能源审计表）+ Excel 导出；后端 `service/report.go` 用统一的 `ReportTable` 结构，页面与导出共用一份数据；新增 5 个单测（含“导出后重新打开 xlsx 逐层校对标题/表头/数据/合计行”），共 31 个全过
+- **Phase 7 已完成并验证**：2D 大屏 `view/screen/index.vue`（1920×1080 定宽 transform 缩放、KPI 2×2、能源构成饼、光伏、超大 tce 数字、趋势双轴、目标进度条、部门排名、报警轮播高亮、30s 自动刷新、screenfull 全屏）；后端 `dashboard/kpi` 一个接口取回全部区块；新增 4 个单测，共 35 个全过
+- **Phase 8 已完成并验证**：3D 厂区（原生 three.js，动态 import 隔离成独立 chunk 557KB；楼块由面积÷楼层反推、按区域类型着色、屋顶光伏呼吸、能源流向粒子、点击下钻、WebGL 不可用降级提示）+ 厂区布局页（10×10 网格点击摆放）+ `dashboard/map3d`、`area/saveLayout` 接口；新增 4 个单测，共 39 个全过
+- 3D 重要结论：**楼块不能按能耗强度着色** —— 面积占比分摊下强度是常数（=全厂能耗/总面积），会全片同色。改按区域类型着色，强度仅作数字展示；不做 echarts-gl 避免多一套 3D 技术栈
+- **Phase 9 已完成并验证**：24 个月演示数据生成器（固定种子可重现 / 周末×0.75 / 夏×1.15 冬×1.10 / 光伏日照曲线 / 3 个故意超阈值日 / 自动补演示光伏与年度 KPI 目标）、Docker Compose 私有化部署（mysql+server+web，`docker compose config` 校验通过）、交接文档 `deploy/energy/README.md`（部署/初始化/导入/演示数据/运维/口径说明/已知限制）；新增 3 个单测，共 42 个全过
+- 部署关键约定：`deploy/energy/server/config.docker.yaml` 以**卷挂载**且初始 mysql 段为空，首次启动必须走 GVA 初始化页（填 host=`mysql`），否则不会建表也没有 admin 账号。备份时要连这个文件和 `energy_server-uploads` 卷一起备。
+- **P18 已完成并验证（2026-11-08）**：admin 专属「模拟数据」菜单（角色 888 才可见，admin_test 的 68 个菜单/接口授权不变）。页面按任意时间范围（≤24 个月、结束日≤今天）清空并重建业务单据/流水，补齐计划/领料/报工/退料/联副产品、来料检验物料行、光伏、设备状态/维保/维修/预测规则、历史报警和成本；主数据只补不删。后端新增 `simulation/preview|generate`，handler 二次校验 888；生成器按域使用独立随机种子，同一 seed 可复现。实测 6 个月数据约 10 秒生成、0 跳过批次，`go test ./plugin/energy/...` 全过，admin 菜单 114→115、admin_test 68 不变。
+- **2026-11-11 现场 bug 修复**：仪表盘「常用功能」生产计划/生产工单/检验单的旧路由名（mfgPlan/mfgWorkOrder/qaInspection）对齐到 chemMfgPlan/chemMfgOrder/qaFinal 并加旧名兜底；工作台待办路由同步；报表中心导出修正 Axios blob 响应取值（之前把 response 对象塞进 Blob，Excel 只有一行 [object Object]）；用量录入新增表单「单位」字段 span 24，提示文字不再被半宽输入框截断。
+- **2026-11-11 第二轮 bug 修复**：生产工单编辑表单补 `bom`/`route` 远程选项源（配方/工艺回显名称、下拉有数据）；生产计划下达弹窗增加可编辑的下达数量（后端 genOrders 增加 qty 参数并校验≤剩余量），补 `device` 选项加载器；成品/过程检验列表按阶段隐藏供应商列；检验相关提示统一到「来料检验/过程检验/成品检验」三个实际菜单名，并把三页说明补上「检验结果在本页录入并判定」。
+- **2026-11-12 第三轮 bug 修复**：报表中心「能源审计」导出改走 `writeOrExport`（原接口固定返回 JSON，前端把「获取成功」当错误）；能碳驾驶舱左侧 KPI 网格去掉写死的 190px 高度（4 张卡片实际约 220px，第二行溢出压到「能源构成」卡片），改为按内容自适应。
+- **2026-11-17 第四轮 bug 修复**：生产工单编辑按物料自动带出启用中的配方/工艺路线（物料变更时重置关联）；联副产品「成本分摊系数」字段改为整行并加宽标签；来料检验采购订单由下拉改为手填单号 `purOrderNo`；报表中心隐藏采购/销售/库存结存三个 tab；维保计划新增车间字段及筛选，状态按上次执行/下次到期自动切换（执行后未到期=已执行，未执行或已到期=待执行），老数据按设备归属回填车间。
+- **2026-11-17 第五轮功能完善**：来料检验新增「选择物料」弹框（物料列表 + 关键字/类别筛选，多选回填，替代难找的下拉）；维保计划操作栏新增「执行」跳转维保记录并预选计划；维保计划表单新增检查项明细子表（从检查项主数据列表多选回填）；新增「设备管理 → 检查项」主数据菜单及 `dev_check_item` 表；维保记录新增检查项实际值/是否合格/备注录入与查看，新增 `dev_maintain_plan_item`、`dev_maintain_record_item` 表；新接口与菜单同步授权给 1000/1002 角色。
+- **2026-11-23 第六轮功能完善**：配方管理「配比明细」新增「选择物料」弹框（物料列表 + 关键字/类别筛选 + 多选回填，已添加/产出物料禁选），明细表增加「类别」列；配方投料类别从仅「原料」放宽到「原料/辅料/半成品」，成品和副产品仍禁止投料；`material/rawOptions` 支持 `categories` 多类别参数（兼容原 `category`），`bom/lines` 返回物料类别，`saveLines` 校验物料存在/类别合法并兜底单位；新增 4 个单测（物料类别池、辅料/半成品保存、成品/副产品拒绝、产出物/重复拒绝）。
+- **2026-11-23 第七轮功能完善**：生产计划新增弹框的「产品」由下拉框改为「选择产品」弹框（产品列表 + 关键字/类别筛选 + 多选），每个勾选产品按行填写计划数量；保存时一个产品拆成一张计划并自动生成 `JH-年月-流水` 计划号（软删除的计划号不复用），编辑仍按单产品维护。新增 `mfgPlan/batchCreate` 接口并授权给计划相关角色，新增 1 个单测覆盖批量创建、整批校验与软删除计划号顺延。
+- **九个阶段（P1~P9）全部完成**。本项目后续维护入口：实施计划 `docs/energy-carbon-platform.md`，现场手册 `deploy/energy/README.md`
+- **2026-11-23 检查项数据导入**：依据甲方 7 张设备预检单（凉水塔/三效/冰机/压滤机/尾气吸收塔/智能仓库/焚烧）整理「设备管理 → 检查项」主数据，按「设备类型 + 预检部位」归并 38 个有效数据行 / 126 条最小检验内容为 **36 条检查项**（三效 3、冰机 5、凉水塔 6、压滤机 6、尾气吸收塔 5、智能仓库 5、焚烧 6），经 t4 评审 pass 后事务化导入 `gva.dev_check_item`（id 328–363，`attempted=success=36`、`skipped=0`、`failed=0`、无软删除，全程只 INSERT/SELECT）。导入前整库备份 `/opt/energy-local/backup/gva-before-check-item-import-20261123235825.sql`（1,553,504 字节，sha256 `c5d9e7df…d4cb2f`，尾部含 Dump completed）。回滚脚本 `business/甲方的数据/analysis/check_items/rollback_check_item_import.sql`（归档副本 `rollback_check_item_import_20261123235837.sql`）仅按本批 36 个精确 ID 删除，无全表操作。导入后 11/11 SQL 核对通过（name 唯一非空、长度 name≤34/standard_value≤85/remark≤85、逐列与 CSV 一致、remark 与覆盖矩阵一致、无软删除残留），前端 200、菜单 466 对 888/1000/1002 授权不变。完整报告：`business/甲方的数据/analysis/check_items/import_summary.md`
+- **2026-11-24 线上检查项远程导入（t5）**：t4 评审 pass 后，对线上生产库 `129.204.53.183:13306/gva.dev_check_item` 执行正式导入。导入前 fresh 整库备份 `/opt/energy-local/backup/gva-remote-before-check-item-import-20261124130828.sql`（1,298,227 字节，sha256 `5adcdd54…6edb9c617`，尾部含 Dump completed，覆盖 108 张表），备份严格早于导入。因外部 `maintenance-import-prod` 任务已于 12:25 将本批 36 条写入（id 617–652，四字段 exact 一致），本次 `import_check_items_remote.py --apply` 仅执行一次，结果为 `newly_inserted=0 / skipped_existing=36 / conflicts=0 / failed=0 / committed=true`（before=after=52），属幂等全量跳过，未新增/未修改任何既有行。导入后核对：36 个 name 全部存在且与 remote CSV 的 name/standard_value/unit/remark 逐字段一致，name 唯一非空，长度合规（name≤34 / standard≤85 / unit=0 / remark≤85），无软删除残留。回滚脚本为 0 个本批新增 ID 的空操作说明（`rollback_check_item_import.sql`；t2 dry-run 回滚文件已归档 `rollback_check_item_import_dryrun_20261124115215.sql`），事务内 DELETE→count=0→ROLLBACK 预演通过；禁止删除 id 617–652（已被 plan_item/record_item 引用），整库回退只能用导入前备份。用户已有数据计数保持 35 部门 / 25 区域 / 50 供应商 / 971 设备 / 81 计划 / 133 计划项 / 83 记录 / 135 记录项不变；前端 `http://129.204.53.183:9005/` 返回 200、菜单 472 对 888/1000/1002 授权 3 行不变。完整报告：`business/甲方的数据/analysis/check_items_remote/import_summary.md`
+
+- **2026-11-27 用量录入保存缺陷修复并上线**：修复「能源与设备 → 能源数据 → 用量录入」批量保存把既有行 `data_source` 覆盖为「手工」、氮气/空气单位清空的问题。`server/plugin/energy/service/usage.go` 改为空 `unit`/`data_source` 沿用原值（新增行才回退默认值），`server/plugin/energy/model/consts.go` 补 `EnergyAir`/`EnergyNitrogen` 且 `DefaultUnit` 返回 `m³`；新增 3 个回归单测，`go test ./plugin/energy/service` 与 `go build` 通过。2026-11-27 17:56–17:59 同步 2 个文件到线上 `/www/dk_project/dk_app/gva/server/plugin/energy/`，`docker compose build server` 重建 `energy-server`（镜像 `c416f81346b1`）并仅重启 server；`energy-mysql`/`energy-web`/数据未动，`ent_energy_daily` 522 行复核不变。部署前备份：全库 `backup/gva-before-usage-fix-20261127-1805.sql.gz`、旧源码/配置/`.env`、旧镜像 `energy-server:before-usage-fix-20261127-1805`。线上验证：容器 Up、`router register success`、首页/验证码 200；页面级保存回归因验证码策略未完成，需用户页面保存一次确认。完整记录 `business/甲方的数据/energy_usage_import/修复与部署记录_用量录入保存_20261127.md`。
+
+- **2026-12-01 仪表盘数据修复并上线**：首页「生产计划达成率」原实现分子取区间内**全部**已审核生产入库产出、分母只取区间内**开工工单**的计划量，上月开工工单本月入库的产出被算进分子，线上显示 265%（按 11/1–11/30 为 258.2%，区间含 10/31 时 264.6%）。`server/plugin/energy/service/bi.go` 新增 `achieveQty`：分子改为经 `mfg_inbound.order_id` 关联工单、`achieveRate = achieveQty / planQty`；`outputQty` 保留为区间全部入库产出，供 BI「合格产出」和收率使用。另修月初边界：当前区间（end≥今天）把「区间内开工工单 + 当前在产工单」一起圈定，12/1 线上显示 33.6%（9 张在产，达成 2,320.34 / 计划 6,900），不再因为 11/1 开工工单掉出 11/2–12/1 区间而变成 0%；历史区间仍只按开工日圈定。首页「生产工单进度」产品列原查 `/energy/mfgProduct/all`，而化工改造后产品主数据已并入 `mdm_material`、`mfg_product` 为空表，故整列显示 `—`；改为查 `/energy/material/all` 并按 `ID` 映射 `name`，物料接口失败单独兜底不影响整页。新增 3 个回归单测（上月工单本月入库不计入、当前在产工单并入、历史区间不并入当前在产），`go test ./plugin/energy/service`、`go build ./plugin/energy/...`、`pnpm build` 通过。2026-12-01 09:03–09:24 部署线上 129.204.53.183：备份 `backup/gva-before-dashboard-fix-20261201-090312.sql.gz`（376K，Dump completed）、两份源码与 `.env`/config、旧镜像 tag `energy-server/web:before-dashboard-fix-20261201-090312`、二次修复前 `backup/bi.go-before-active-order-fix-20261201-092104`；重建 `energy-server`（最终镜像 `401cc28aaf9b`）与 `energy-web`，`energy-mysql` 未动。线上复核：11/2–12/1 为 0.3363、11/1–11/30 为 0.3189、9 月历史区间为 1.0；`/energy/material/all` 162 条，ID 131/128/52/2 对应 盐酸/正硅酸乙酯A/三甲A/精制硅油；headless 浏览器首页 KPI 33.6%、产品列全部有值。BI「平均收率」154.9% 是同一窗口错配的另一处表现，本次未改口径。
+
+- **2026-12-01 大屏样式修复并上线**：`web/src/plugin/energy/view/screen/index.vue` 的「部门能耗排名」grid 改为 `left:8, right:56, top:16, bottom:8, containLabel:true`，长部门名「湖北隆桥硅材料有限公司」不再被画布左缘截断，x 轴数字也不再只露上半截；`web/src/plugin/energy/view/bi/index.vue` 的「设备状态」饼图半径 `40%/64% → 36%/58%`、圆心 `42% → 48%`、`labelLine 10/8`，顶部「待机」标签不再被画布上沿裁剪。仅重建 `energy-web`（`docker compose build web && docker compose up -d --no-deps web`），server/mysql 未动；发布前备份 `backup/web-dist-before-style-fix-20261201-002003.tar.gz`、旧镜像 tag `energy-web:before-style-fix-20261201-002003` 及两份旧源码 `.bak`。线上 1920×1080 截图复核两处均正常，首页/验证码 200。
+
+## 后续待办
+
+- Phase 2：基础数据 8 模块 CRUD（企业档案/部门+成员/区域/设备/仪表/价格方案/因子/KPI 目标）+ 甲方模板 Excel 一键导入
+- Phase 3~9：见 `docs/energy-carbon-platform.md` §12
+- 与甲方敲定模板 6 个口径问题（不阻塞开发，按文档默认值先做）
+
+## 更新规则
+
+- 同一需求始终维护在同一个文件中
+- 新信息优先补充到对应段落，不要另起一份重复记录
+- 只有需求状态变化时，才在 `active/` 与 `done/` 之间移动文件
