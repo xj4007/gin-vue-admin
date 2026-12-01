@@ -1,0 +1,77 @@
+# 能碳管理平台 —— 私有化部署（Docker Compose）
+#
+#   1) cp .env.example .env   并按需改端口/密码
+#   2) docker compose up -d --build
+#   3) 浏览器打开 http://<服务器IP>:9005  → 首次会进「系统初始化」页
+#
+# 注意：server 的 config.docker.yaml 是挂载进去的，不是烤进镜像的。
+# 初始化页会把数据库连接信息写进这个文件，不挂载的话容器一重启就丢配置。
+
+name: energy
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: energy-mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+      - --lower-case-table-names=1
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-Energy@2026}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-gva}
+      TZ: Asia/Shanghai
+    ports:
+      # 数据库对外端口，默认仅本机可连；需要公网访问时在 .env 设置 MYSQL_PUBLIC_BIND=0.0.0.0
+      - '${MYSQL_PUBLIC_BIND:-127.0.0.1}:${MYSQL_PUBLIC_PORT:-13306}:3306'
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [energy]
+
+  server:
+    build:
+      context: ../..
+      dockerfile: deploy/energy/server/Dockerfile
+    container_name: energy-server
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      # 初始化页写配置到这里，必须持久化
+      - ./server/config.docker.yaml:/app/config.docker.yaml
+      # 本地上传的附件 / 导入的 Excel
+      - server-uploads:/app/uploads
+    expose:
+      - '8888'
+    networks: [energy]
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/energy/web/Dockerfile
+    container_name: energy-web
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - '${WEB_PORT:-9005}:80'
+    networks: [energy]
+
+volumes:
+  mysql-data:
+  server-uploads:
+
+networks:
+  energy:
