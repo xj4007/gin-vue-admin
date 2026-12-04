@@ -17,6 +17,10 @@ type Login interface {
 
 var _ Login = new(SysUser)
 
+// SuperAdminUsername 系统内置超级管理员账号的用户名。
+// 该账号只允许其本人查看和修改，其他管理员在用户管理中不可见、不可操作。
+const SuperAdminUsername = "admin"
+
 type SysUser struct {
 	global.GVA_MODEL
 	UUID          uuid.UUID      `json:"uuid" gorm:"index;comment:用户UUID"`                                                                   // 用户UUID

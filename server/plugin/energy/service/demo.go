@@ -16,7 +16,7 @@ import (
 //   - 周末产量下降 → 用能 ×0.75
 //   - 夏季（6-9 月）空调/制冷 → ×1.15，冬季（12-2 月）采暖 → ×1.10
 //   - 光伏发电跟随日照季节曲线，自用最多占用电量 60%，余量上网
-//   - 故意留几天超阈值，让报警中心有东西可看
+//   - 故意留几天超阈值，让提醒中心有东西可看
 //
 // 随机数固定种子，重复执行结果一致；按「日期 + 能源」upsert，可反复跑。
 
@@ -88,7 +88,7 @@ func GenerateDemoData(months int) (*DemoResult, error) {
 
 	// 故意超阈值的日子：按窗口比例取 3 个点，保证窗口长短都有峰值。
 	// 原来写死「第 11/44/79 天」——月初生成 3 个月数据时总天数只有 62 天，
-	// 第 79 天根本不存在，第三个峰值永远造不出来，报警也就只触发两次。
+	// 第 79 天根本不存在，第三个峰值永远造不出来，提醒也就只触发两次。
 	peakOffsets := map[int]float64{}
 	for i, frac := range []float64{0.15, 0.50, 0.85} {
 		idx := int(float64(totalDays) * frac)
@@ -234,7 +234,7 @@ func reconcileDemoElectricity(start time.Time, days int, peaks map[int]float64, 
 	// 按天重写总表电量。
 	// 先把每天的基准算出来，再统一处理峰值日：
 	// 峰值日如果落在周末，设备运行时长本来就低，单看当天 ×1.7 可能仍低于
-	// 工作日的全期均值，报警演示就会显得“峰值不明显”。这里按非峰值日均值
+	// 工作日的全期均值，提醒演示就会显得“峰值不明显”。这里按非峰值日均值
 	// 兜一个下限，保证 3 个峰值日无论落在星期几都显著高于全期平均。
 	values := make([]float64, days)
 	dates := make([]string, days)
@@ -379,7 +379,7 @@ func seedDemoPrices() error {
 	return global.GVA_DB.Create(&periods).Error
 }
 
-// seedDemoAlarms 没有报警规则时补一套（对齐甲方模板的阈值）。
+// seedDemoAlarms 没有提醒规则时补一套（对齐甲方模板的阈值）。
 // 设备异常类故意保留但停用 —— 它们当前没有数据源，用来演示「未接入数据源」的占位状态。
 func seedDemoAlarms() error {
 	var cnt int64

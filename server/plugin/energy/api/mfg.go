@@ -54,6 +54,12 @@ func mfgPlanRoutes() []Route {
 			return service.PreparePlan(c, m)
 		},
 		filter: func(db *gorm.DB, c *gin.Context) *gorm.DB {
+			// 每次查列表前先按工单执行情况刷新计划状态：
+			// 工单全部「已完成 + 完全入库」→ 计划「已完成」；
+			// 入库/报工被弃审后，计划自动退回「已下达」。
+			if err := service.RefreshPlanStatuses(); err != nil {
+				global.GVA_LOG.Error("刷新生产计划状态失败", zap.Error(err))
+			}
 			db = applyKeyword(db, c.Query("keyword"), "code")
 			db = applyEq(db, c, "status", "status")
 			if v := c.Query("productId"); v != "" {
@@ -124,13 +130,20 @@ func mfgWorkOrderRoutes() []Route {
 			return service.PrepareWorkOrder(c, m)
 		},
 		filter: func(db *gorm.DB, c *gin.Context) *gorm.DB {
-			db = applyKeyword(db, c.Query("keyword"), "code", "team")
+			db = applyKeyword(db, c.Query("keyword"), "code", "team", "plan_code")
 			db = applyEq(db, c, "status", "status")
+			db = applyEq(db, c, "inboundStatus", "inbound_status")
 			if v := c.Query("productId"); v != "" {
 				db = db.Where("product_id = ?", v)
 			}
 			if v := c.Query("planId"); v != "" {
 				db = db.Where("plan_id = ?", v)
+			}
+			if v := c.Query("planCode"); v != "" {
+				db = db.Where("plan_code LIKE ?", "%"+v+"%")
+			}
+			if v := c.Query("batchNo"); v != "" {
+				db = db.Where("batch_no = ?", v)
 			}
 			db = dateRange(db, c, "start_date")
 			return db

@@ -27,7 +27,7 @@ func Menu(ctx context.Context) {
 		model.SysBaseMenu{Path: "qa", Name: "qa", Sort: 4, Meta: model.Meta{Title: "质量管理", Icon: "stamp"}},
 		model.SysBaseMenu{Path: "energyData", Name: "energyData", Sort: 2, Meta: model.Meta{Title: "能源数据", Icon: "data-line"}},
 		model.SysBaseMenu{Path: "energyAnalysis", Name: "energyAnalysis", Sort: 3, Meta: model.Meta{Title: "分析报表", Icon: "trend-charts"}},
-		model.SysBaseMenu{Path: "energyAlarm", Name: "energyAlarm", Sort: 4, Meta: model.Meta{Title: "报警中心", Icon: "bell"}},
+		model.SysBaseMenu{Path: "energyAlarm", Name: "energyAlarm", Sort: 4, Meta: model.Meta{Title: "提醒中心", Icon: "bell"}},
 		model.SysBaseMenu{Path: "energyScreen", Name: "energyScreen", Component: "plugin/energy/view/screen/index.vue", Sort: 5, Meta: model.Meta{Title: "能碳驾驶舱", Icon: "monitor"}},
 		model.SysBaseMenu{Path: "energyScreen3d", Name: "energyScreen3d", Component: "plugin/energy/view/screen3d/index.vue", Sort: 6, Meta: model.Meta{Title: "3D 厂区", Icon: "cpu"}},
 		model.SysBaseMenu{Path: "energyReport", Name: "energyReport", Component: "plugin/energy/view/report/index.vue", Sort: 7, Meta: model.Meta{Title: "报表中心", Icon: "document"}},
@@ -87,11 +87,11 @@ func Menu(ctx context.Context) {
 		model.SysBaseMenu{Path: "energyAnalysisCost", Name: "energyAnalysisCost", Component: "plugin/energy/view/analysis/cost.vue", Sort: 2, Meta: model.Meta{Title: "费用分析", Icon: "money"}},
 	)
 
-	// 报警中心下的页面
+	// 提醒中心下的页面
 	utils.RegisterMenus(
-		model.SysBaseMenu{Path: "energyAlarm", Name: "energyAlarm", Meta: model.Meta{Title: "报警中心"}},
-		model.SysBaseMenu{Path: "energyAlarmRecord", Name: "energyAlarmRecord", Component: "plugin/energy/view/alarm/record.vue", Sort: 1, Meta: model.Meta{Title: "报警记录", Icon: "bell"}},
-		model.SysBaseMenu{Path: "energyAlarmRule", Name: "energyAlarmRule", Component: "plugin/energy/view/alarm/rule.vue", Sort: 2, Meta: model.Meta{Title: "报警规则", Icon: "setting"}},
+		model.SysBaseMenu{Path: "energyAlarm", Name: "energyAlarm", Meta: model.Meta{Title: "提醒中心"}},
+		model.SysBaseMenu{Path: "energyAlarmRecord", Name: "energyAlarmRecord", Component: "plugin/energy/view/alarm/record.vue", Sort: 1, Meta: model.Meta{Title: "提醒记录", Icon: "bell"}},
+		model.SysBaseMenu{Path: "energyAlarmRule", Name: "energyAlarmRule", Component: "plugin/energy/view/alarm/rule.vue", Sort: 2, Meta: model.Meta{Title: "提醒规则", Icon: "setting"}},
 	)
 
 	// 系统配置下的页面
@@ -114,6 +114,9 @@ func Menu(ctx context.Context) {
 	// 按钮权限必须放在最后：此时菜单已注册、sys_authority_menus 已建立，
 	// 才能按「菜单当前授权的角色」补齐 view/查看 按钮权限。
 	ensureViewButtons()
+	// 写操作按钮（切换状态）同样在菜单和 casbin 接口授权之后，
+	// 按接口权限的实际角色播种，避免「按钮可见但提交被拒」。
+	ensureActionButtons()
 }
 
 // restructureMenus 交付版菜单结构整理：
@@ -438,13 +441,13 @@ func consolidateMenus() {
 		Updates(map[string]any{"title": "能源与设备", "sort": 20, "parent_id": 0, "hidden": false})
 
 	// ② 能源域菜单挂到「能源与设备」下
-	//    设备管理/能源数据/分析报表/报警中心/系统配置 本身是容器，保留它们的子项
+	//    设备管理/能源数据/分析报表/提醒中心/系统配置 本身是容器，保留它们的子项
 	//    驾驶舱类本身是页面，直接挂
 	energyChildren := map[string]int{
 		"dev":            1, // 设备管理
 		"energyData":     2, // 能源数据
 		"energyAnalysis": 3, // 分析报表
-		"energyAlarm":    4, // 报警中心
+		"energyAlarm":    4, // 提醒中心
 		"energyScreen":   5, // 能碳驾驶舱
 		"energyScreen3d": 6, // 3D 厂区
 		"biScreen":       7, // BI 驾驶舱

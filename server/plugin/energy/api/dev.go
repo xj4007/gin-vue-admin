@@ -26,6 +26,18 @@ func devRoutes() []Route {
 	return routes
 }
 
+// applyDeviceType 按「设备类型」筛选设备域单据。
+// 维保计划/维保记录/维修单都只存 device_id，设备类型是设备台账的属性，
+// 所以用 IN 子查询让设备台账说了算，不在业务表里冗余一份会随台账变更失真的副本。
+func applyDeviceType(db *gorm.DB, c *gin.Context) *gorm.DB {
+	deviceType := c.Query("deviceType")
+	if deviceType == "" {
+		return db
+	}
+	devices := global.GVA_DB.Model(&model.Device{}).Select("id").Where("device_type = ?", deviceType)
+	return db.Where("device_id IN (?)", devices)
+}
+
 // ---- 状态切换与流水 ----
 
 func devStatusRoutes() []Route {
@@ -89,6 +101,7 @@ func devMaintainPlanRoutes() []Route {
 			if v := c.Query("deviceId"); v != "" {
 				db = db.Where("device_id = ?", v)
 			}
+			db = applyDeviceType(db, c)
 			if v := c.Query("deptId"); v != "" {
 				db = db.Where("dept_id = ?", v)
 			}
@@ -147,6 +160,7 @@ func devMaintainRecordRoutes() []Route {
 				if v := c.Query("deviceId"); v != "" {
 					db = db.Where("device_id = ?", v)
 				}
+				db = applyDeviceType(db, c)
 				if v := c.Query("planId"); v != "" {
 					db = db.Where("plan_id = ?", v)
 				}
@@ -250,6 +264,7 @@ func devRepairRoutes() []Route {
 			if v := c.Query("deviceId"); v != "" {
 				db = db.Where("device_id = ?", v)
 			}
+			db = applyDeviceType(db, c)
 			db = applyEq(db, c, "status", "status")
 			db = dateRange(db, c, "substr(report_at, 1, 10)")
 			return db

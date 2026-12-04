@@ -81,29 +81,58 @@ func TestRouteStepParameterMigration(t *testing.T) {
 	require.Equal(t, model.RouteParameter("0.125"), steps[0].Pressure)
 }
 
-func TestRouteDeviceClassDictionary(t *testing.T) {
+func TestDeviceClassDictionary(t *testing.T) {
 	db := routeTestDB(t)
 	require.NoError(t, db.AutoMigrate(&system.SysDictionary{}, &system.SysDictionaryDetail{}))
-	require.NoError(t, registerRouteDeviceClassDictionary(db))
-	options, err := service.RouteDeviceClassOptions()
+	require.NoError(t, registerDeviceClassDictionary(db))
+	options, err := service.DeviceClassOptions()
 	require.NoError(t, err)
 	require.Len(t, options, len(model.DeviceClasses()))
 	require.Equal(t, "反应釜", options[0].Value)
 
 	var dict system.SysDictionary
-	require.NoError(t, db.Where("type = ?", model.RouteDeviceClassDictType).First(&dict).Error)
+	require.NoError(t, db.Where("type = ?", model.DeviceClassDictType).First(&dict).Error)
+	require.Equal(t, "设备分类", dict.Name)
 	details := db.Where("sys_dictionary_id = ?", dict.ID)
 	require.NoError(t, details.Where("value = ?", "反应釜").Delete(&system.SysDictionaryDetail{}).Error)
 	require.NoError(t, db.Model(&system.SysDictionaryDetail{}).Where("sys_dictionary_id = ? AND value = ?", dict.ID, "精馏塔").Update("status", false).Error)
 	on := true
 	require.NoError(t, db.Create(&system.SysDictionaryDetail{SysDictionaryID: int(dict.ID), Label: "冷却机", Value: "cooler", Status: &on}).Error)
-	require.NoError(t, registerRouteDeviceClassDictionary(db))
+	require.NoError(t, registerDeviceClassDictionary(db))
 
-	options, err = service.RouteDeviceClassOptions()
+	options, err = service.DeviceClassOptions()
 	require.NoError(t, err)
 	require.Len(t, options, len(model.DeviceClasses())-1)
-	require.Equal(t, service.RouteDeviceClassOption{Label: "冷却机", Value: "cooler"}, options[0])
+	require.Equal(t, service.DeviceClassOption{Label: "冷却机", Value: "cooler"}, options[0])
 	for _, option := range options {
 		require.NotContains(t, []string{"反应釜", "精馏塔"}, option.Value)
 	}
+}
+
+// 旧版本的「工序设备类型」字典要在启动迁移时原地改名为「设备分类」，
+// 用户新增的分类不能丢。
+func TestDeviceClassDictionaryMigratesLegacyRouteDict(t *testing.T) {
+	db := routeTestDB(t)
+	require.NoError(t, db.AutoMigrate(&system.SysDictionary{}, &system.SysDictionaryDetail{}))
+	on := true
+	legacy := system.SysDictionary{Name: "工序设备类型", Type: model.LegacyRouteDeviceClassDictType, Status: &on}
+	require.NoError(t, db.Create(&legacy).Error)
+	require.NoError(t, db.Create(&system.SysDictionaryDetail{
+		SysDictionaryID: int(legacy.ID), Label: "调聚釜", Value: "调聚釜", Sort: 1, Status: &on,
+	}).Error)
+
+	require.NoError(t, registerDeviceClassDictionary(db))
+
+	var dict system.SysDictionary
+	require.NoError(t, db.Where("type = ?", model.DeviceClassDictType).First(&dict).Error)
+	require.Equal(t, legacy.ID, dict.ID)
+	require.Equal(t, "设备分类", dict.Name)
+
+	var legacyCount int64
+	require.NoError(t, db.Model(&system.SysDictionary{}).Where("type = ?", model.LegacyRouteDeviceClassDictType).Count(&legacyCount).Error)
+	require.Zero(t, legacyCount)
+
+	options, err := service.DeviceClassOptions()
+	require.NoError(t, err)
+	require.Equal(t, []service.DeviceClassOption{{Label: "调聚釜", Value: "调聚釜"}}, options)
 }

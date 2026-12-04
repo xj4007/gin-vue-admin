@@ -25,6 +25,35 @@ type UserService struct{}
 
 var UserServiceApp = new(UserService)
 
+// ErrSuperAdminProtected 表示操作目标为内置超级管理员账号，且操作者不是该账号本人。
+var ErrSuperAdminProtected = errors.New("超级管理员账号仅允许本人操作")
+
+// IsSuperAdminUser 判断指定用户是否为内置超级管理员账号。
+func (userService *UserService) IsSuperAdminUser(id uint) (bool, error) {
+	var user system.SysUser
+	if err := global.GVA_DB.Select("id", "username").First(&user, "id = ?", id).Error; err != nil {
+		return false, err
+	}
+	return user.Username == system.SuperAdminUsername, nil
+}
+
+// CheckUserManageable 校验操作者是否有权查看/修改目标用户。
+// 内置超级管理员账号只有其本人可以操作，其他管理员即使拥有用户管理权限也不允许，
+// 避免越权查看或修改超管账号导致数据错乱。
+func (userService *UserService) CheckUserManageable(operatorID, targetID uint) error {
+	if operatorID == targetID {
+		return nil
+	}
+	isSuperAdmin, err := userService.IsSuperAdminUser(targetID)
+	if err != nil {
+		return err
+	}
+	if isSuperAdmin {
+		return ErrSuperAdminProtected
+	}
+	return nil
+}
+
 func (userService *UserService) Register(u system.SysUser) (userInter system.SysUser, err error) {
 	var user system.SysUser
 	if !errors.Is(global.GVA_DB.Where("username = ?", u.Username).First(&user).Error, gorm.ErrRecordNotFound) { // 判断用户名是否注册
@@ -83,14 +112,23 @@ func (userService *UserService) ChangePassword(u *system.SysUser, newPassword st
 //@author: [piexlmax](https://github.com/piexlmax)
 //@function: GetUserInfoList
 //@description: 分页获取数据
-//@param: info request.PageInfo
+//@param: info systemReq.GetUserList, operatorID uint
 //@return: err error, list interface{}, total int64
 
-func (userService *UserService) GetUserInfoList(info systemReq.GetUserList) (list interface{}, total int64, err error) {
+func (userService *UserService) GetUserInfoList(info systemReq.GetUserList, operatorID uint) (list interface{}, total int64, err error) {
 	limit := info.PageSize
 	offset := info.PageSize * (info.Page - 1)
 	db := global.GVA_DB.Model(&system.SysUser{})
 	var userList []system.SysUser
+
+	// 内置超级管理员账号只对本人可见，其他管理员的分页与搜索都不返回该账号。
+	operatorIsSuperAdmin, err := userService.IsSuperAdminUser(operatorID)
+	if err != nil {
+		return nil, 0, err
+	}
+	if !operatorIsSuperAdmin {
+		db = db.Where("username <> ?", system.SuperAdminUsername)
+	}
 
 	if info.NickName != "" {
 		db = db.Where("nick_name LIKE ?", "%"+info.NickName+"%")
@@ -183,10 +221,13 @@ func (userService *UserService) SetUserAuthority(id uint, authorityId uint) (err
 //@author: [piexlmax](https://github.com/piexlmax)
 //@function: SetUserAuthorities
 //@description: 设置一个用户的权限
-//@param: id uint, authorityIds []string
+//@param: operatorID, adminAuthorityID, id uint, authorityIds []uint
 //@return: err error
 
-func (userService *UserService) SetUserAuthorities(adminAuthorityID, id uint, authorityIds []uint) (err error) {
+func (userService *UserService) SetUserAuthorities(operatorID, adminAuthorityID, id uint, authorityIds []uint) (err error) {
+	if err = userService.CheckUserManageable(operatorID, id); err != nil {
+		return err
+	}
 	return global.GVA_DB.Transaction(func(tx *gorm.DB) error {
 		var user system.SysUser
 		TxErr := tx.Where("id = ?", id).First(&user).Error
@@ -224,10 +265,13 @@ func (userService *UserService) SetUserAuthorities(adminAuthorityID, id uint, au
 //@author: [piexlmax](https://github.com/piexlmax)
 //@function: DeleteUser
 //@description: 删除用户
-//@param: id float64
+//@param: operatorID uint, id int
 //@return: err error
 
-func (userService *UserService) DeleteUser(id int) (err error) {
+func (userService *UserService) DeleteUser(operatorID uint, id int) (err error) {
+	if err = userService.CheckUserManageable(operatorID, uint(id)); err != nil {
+		return err
+	}
 	return global.GVA_DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("id = ?", id).Delete(&system.SysUser{}).Error; err != nil {
 			return err
@@ -242,10 +286,13 @@ func (userService *UserService) DeleteUser(id int) (err error) {
 //@author: [piexlmax](https://github.com/piexlmax)
 //@function: SetUserInfo
 //@description: 设置用户信息
-//@param: reqUser model.SysUser
+//@param: operatorID uint, reqUser model.SysUser
 //@return: err error, user model.SysUser
 
-func (userService *UserService) SetUserInfo(req system.SysUser) error {
+func (userService *UserService) SetUserInfo(operatorID uint, req system.SysUser) error {
+	if err := userService.CheckUserManageable(operatorID, req.ID); err != nil {
+		return err
+	}
 	return global.GVA_DB.Model(&system.SysUser{}).
 		Select("updated_at", "nick_name", "header_img", "phone", "email", "enable").
 		Where("id=?", req.ID).
@@ -327,10 +374,13 @@ func (userService *UserService) FindUserByUuid(uuid string) (user *system.SysUse
 //@author: [piexlmax](https://github.com/piexlmax)
 //@function: ResetPassword
 //@description: 修改用户密码
-//@param: ID uint
+//@param: operatorID, ID uint, password string
 //@return: err error
 
-func (userService *UserService) ResetPassword(ID uint, password string) (err error) {
+func (userService *UserService) ResetPassword(operatorID, ID uint, password string) (err error) {
+	if err = userService.CheckUserManageable(operatorID, ID); err != nil {
+		return err
+	}
 	err = global.GVA_DB.Model(&system.SysUser{}).Where("id = ?", ID).Update("password", utils.BcryptHash(password)).Error
 	return err
 }

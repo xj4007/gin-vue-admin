@@ -287,3 +287,32 @@ func TestPrepareRepairOrder(t *testing.T) {
 		t.Errorf("停机时长应自动算为 210 分钟，实际 %d", o.DownMinutes)
 	}
 }
+
+// 设备台账刚导入、还没有状态流水时，运开率不能一律算成 0；
+// 应按设备当前状态视为区间内保持不变，和「设备 X 台、Y 台运行」对得上。
+func TestDeviceDashboardFallsBackToCurrentStatusWithoutLogs(t *testing.T) {
+	setupImportDB(t)
+	seedDevice(t, "EQ-RUN", model.DevStatusRunning, "生产设备")
+	seedDevice(t, "EQ-IDLE", model.DevStatusIdle, "生产设备")
+
+	res, err := GetDeviceDashboard("2026-01-01", "2026-01-02")
+	if err != nil {
+		t.Fatalf("取设备驾驶舱失败: %v", err)
+	}
+	if res.TotalDevices != 2 {
+		t.Fatalf("设备总数期望 2，实际 %d", res.TotalDevices)
+	}
+	if !closeTo(res.RunningRate, 0.5, 1e-4) {
+		t.Errorf("运开率期望 0.5，实际 %v", res.RunningRate)
+	}
+	rates := map[string]float64{}
+	for _, d := range res.Devices {
+		rates[d.Code] = d.RunningRate
+	}
+	if !closeTo(rates["EQ-RUN"], 1, 1e-4) {
+		t.Errorf("运行设备运开率期望 1，实际 %v", rates["EQ-RUN"])
+	}
+	if !closeTo(rates["EQ-IDLE"], 0, 1e-4) {
+		t.Errorf("待机设备运开率期望 0，实际 %v", rates["EQ-IDLE"])
+	}
+}

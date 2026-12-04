@@ -7,7 +7,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// 报警引擎的关键是「阈值判断正确」和「重复扫描不刷屏」，两者都容易出错。
+// 提醒引擎的关键是「阈值判断正确」和「重复扫描不刷屏」，两者都容易出错。
 
 func boolTrue() *bool { v := true; return &v }
 
@@ -42,18 +42,18 @@ func TestScanAlarmsDailyThreshold(t *testing.T) {
 		t.Fatalf("扫描失败: %v", err)
 	}
 	if res.Rules != 1 || res.Created != 1 {
-		t.Fatalf("应扫描 1 条规则并新增 1 条报警，实际 rules=%d created=%d", res.Rules, res.Created)
+		t.Fatalf("应扫描 1 条规则并新增 1 条提醒，实际 rules=%d created=%d", res.Rules, res.Created)
 	}
 
 	var rec model.AlarmRecord
 	if err = db.Where("rule_id = ?", rule.ID).First(&rec).Error; err != nil {
-		t.Fatalf("没生成报警记录: %v", err)
+		t.Fatalf("没生成提醒记录: %v", err)
 	}
 	if rec.ActualValue != 5200 || rec.ThresholdValue != 5000 {
 		t.Errorf("记录数值不对：actual=%v threshold=%v", rec.ActualValue, rec.ThresholdValue)
 	}
 	if rec.Status != model.AlarmPending {
-		t.Errorf("新报警状态应为待确认，实际 %q", rec.Status)
+		t.Errorf("新提醒状态应为待确认，实际 %q", rec.Status)
 	}
 	if rec.PeriodDesc != "2025-04-01" {
 		t.Errorf("日周期的 period_desc 应为日期，实际 %q", rec.PeriodDesc)
@@ -84,7 +84,7 @@ func TestScanAlarmsIdempotent(t *testing.T) {
 	var cnt int64
 	db.Model(&model.AlarmRecord{}).Count(&cnt)
 	if cnt != 1 {
-		t.Errorf("报警记录应只有 1 条，实际 %d", cnt)
+		t.Errorf("提醒记录应只有 1 条，实际 %d", cnt)
 	}
 }
 
@@ -102,7 +102,7 @@ func TestScanAlarmsNotBreached(t *testing.T) {
 		t.Fatalf("扫描失败: %v", err)
 	}
 	if res.Created != 0 {
-		t.Errorf("未超阈值不应报警，实际新增 %d", res.Created)
+		t.Errorf("未超阈值不应提醒，实际新增 %d", res.Created)
 	}
 }
 
@@ -121,7 +121,7 @@ func TestScanAlarmsMonthCycle(t *testing.T) {
 		t.Fatalf("扫描失败: %v", err)
 	}
 	if res.Created != 1 {
-		t.Fatalf("月合计超阈值应报警，实际新增 %d", res.Created)
+		t.Fatalf("月合计超阈值应提醒，实际新增 %d", res.Created)
 	}
 	var rec model.AlarmRecord
 	db.First(&rec)

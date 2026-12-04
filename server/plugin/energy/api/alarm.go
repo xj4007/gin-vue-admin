@@ -16,7 +16,7 @@ import (
 func alarmRoutes() []Route {
 	routes := crudModule[model.AlarmRule](crudOpts[model.AlarmRule]{
 		path:  "alarmRule",
-		title: "报警规则",
+		title: "提醒规则",
 		prepare: func(c *gin.Context, m *model.AlarmRule) error {
 			return service.PrepareAlarmRule(m)
 		},
@@ -28,7 +28,7 @@ func alarmRoutes() []Route {
 	})
 
 	routes = append(routes,
-		route("报警记录", "alarmRecord/list", "GET", "分页查询报警记录", func(c *gin.Context) {
+		route("提醒记录", "alarmRecord/list", "GET", "分页查询提醒记录", func(c *gin.Context) {
 			page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 			pageSize, _ := strconv.Atoi(c.DefaultQuery("pageSize", "10"))
 			list, total, err := service.CrudList[model.AlarmRecord](page, pageSize, func(db *gorm.DB) *gorm.DB {
@@ -39,7 +39,7 @@ func alarmRoutes() []Route {
 				return db
 			}, nil)
 			if err != nil {
-				global.GVA_LOG.Error("获取报警记录失败", zap.Error(err))
+				global.GVA_LOG.Error("获取提醒记录失败", zap.Error(err))
 				response.FailWithMessage("获取失败", c)
 				return
 			}
@@ -47,7 +47,7 @@ func alarmRoutes() []Route {
 				List: list, Total: total, Page: page, PageSize: pageSize,
 			}, "获取成功", c)
 		}),
-		route("报警记录", "alarmRecord/handle", "PUT", "处理报警记录", func(c *gin.Context) {
+		route("提醒记录", "alarmRecord/handle", "PUT", "处理提醒记录", func(c *gin.Context) {
 			id, ok := queryID(c)
 			if !ok {
 				return
@@ -62,13 +62,13 @@ func alarmRoutes() []Route {
 			}
 			by := getUserName(c)
 			if err := service.HandleAlarmRecord(id, req.Status, by, req.Remark); err != nil {
-				global.GVA_LOG.Error("处理报警记录失败", zap.Error(err))
+				global.GVA_LOG.Error("处理提醒记录失败", zap.Error(err))
 				response.FailWithMessage(err.Error(), c)
 				return
 			}
 			response.OkWithMessage("处理成功", c)
 		}),
-		route("报警记录", "alarmRecord/pendingCount", "GET", "待确认报警数量", func(c *gin.Context) {
+		route("提醒记录", "alarmRecord/pendingCount", "GET", "待确认提醒数量", func(c *gin.Context) {
 			n, err := service.AlarmPendingCount()
 			if err != nil {
 				global.GVA_LOG.Error("获取待确认数量失败", zap.Error(err))
@@ -77,11 +77,11 @@ func alarmRoutes() []Route {
 			}
 			response.OkWithDetailed(gin.H{"count": n}, "获取成功", c)
 		}),
-		route("报警记录", "alarm/scan", "POST", "手动触发报警扫描", func(c *gin.Context) {
+		route("提醒记录", "alarm/scan", "POST", "手动触发提醒扫描", func(c *gin.Context) {
 			date := c.DefaultQuery("date", time.Now().AddDate(0, 0, -1).Format("2006-01-02"))
 			res, err := service.ScanAlarms(date)
 			if err != nil {
-				global.GVA_LOG.Error("报警扫描失败", zap.Error(err))
+				global.GVA_LOG.Error("提醒扫描失败", zap.Error(err))
 				response.FailWithMessage(err.Error(), c)
 				return
 			}

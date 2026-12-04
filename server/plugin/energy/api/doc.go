@@ -162,11 +162,13 @@ func docModule[H any, L any](o docOpts[H, L]) []Route {
 				Updates(&req.Header).Error; e != nil {
 				return e
 			}
-			// 明细整批替换：单据明细没有独立生命周期，改一次就是全量重写
+			// 明细整批替换：单据明细没有独立生命周期，改一次就是全量重写。
+			// 这里用 cur 而不是 req.Header：前端不传表头 ID，req.Header.ID 恒为 0，
+			// 直接拿它写明细会报「表头ID为空」。
 			if e := tx.Exec("DELETE FROM "+o.lineTable+" WHERE "+o.lineFK+" = ?", id).Error; e != nil {
 				return e
 			}
-			return saveLines(tx, o, &req.Header, req.Lines)
+			return saveLines(tx, o, &cur, req.Lines)
 		})
 		if err != nil {
 			fail(c, "更新", err)

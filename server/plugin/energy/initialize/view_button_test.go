@@ -47,12 +47,14 @@ func countActiveViewButtons(t *testing.T, db *gorm.DB, menuID uint) int64 {
 func TestSyncViewButtonsCreatesButtonsAndGrantsMenuRoles(t *testing.T) {
 	db := viewButtonTestDB(t)
 
-	// 清单 A 的 10 个菜单，角色按 T1 文档 5.8 节：设备/生产类 2 个角色，
-	// 报警记录 3 个，维保计划/设备维修 3 个。
+	// 清单 A 的 10 个菜单 + 设备状态，角色按 T1 文档 5.8 节：
+	// 设备/生产类 2 个角色，提醒记录 3 个，维保计划/设备维修 3 个，
+	// 设备状态沿用当前授权菜单的 3 个角色（888/1000/1002）。
 	deviceID := seedViewButtonMenu(t, db, "energyDevice", 888, 1000)
 	alarmID := seedViewButtonMenu(t, db, "energyAlarmRecord", 888, 1000, 1004)
 	maintainID := seedViewButtonMenu(t, db, "devMaintainPlan", 888, 1000, 1002)
 	repairID := seedViewButtonMenu(t, db, "devRepair", 888, 1000, 1002)
+	statusID := seedViewButtonMenu(t, db, "devStatus", 888, 1000, 1002)
 	planID := seedViewButtonMenu(t, db, "chemMfgPlan", 888, 1000)
 	orderID := seedViewButtonMenu(t, db, "chemMfgOrder", 888, 1000)
 	requisitionID := seedViewButtonMenu(t, db, "chemRequisition", 888, 1000)
@@ -60,8 +62,8 @@ func TestSyncViewButtonsCreatesButtonsAndGrantsMenuRoles(t *testing.T) {
 	returnID := seedViewButtonMenu(t, db, "chemMfgReturn", 888, 1000)
 	inboundID := seedViewButtonMenu(t, db, "chemMfgInbound", 888, 1000)
 
-	// 不在清单内的菜单（T1 判定「不需要」），不得创建按钮或授权。
-	areaID := seedViewButtonMenu(t, db, "energyArea", 888, 1000)
+	// 不在清单内的非列表页（企业档案），不得创建按钮或授权。
+	areaID := seedViewButtonMenu(t, db, "energyEnterprise", 888, 1000)
 
 	require.NoError(t, syncViewButtons(db))
 
@@ -70,6 +72,7 @@ func TestSyncViewButtonsCreatesButtonsAndGrantsMenuRoles(t *testing.T) {
 		alarmID:       {888, 1000, 1004},
 		maintainID:    {888, 1000, 1002},
 		repairID:      {888, 1000, 1002},
+		statusID:      {888, 1000, 1002},
 		planID:        {888, 1000},
 		orderID:       {888, 1000},
 		requisitionID: {888, 1000},
@@ -100,11 +103,11 @@ func TestSyncViewButtonsCreatesButtonsAndGrantsMenuRoles(t *testing.T) {
 		totalGrants += len(roles)
 	}
 
-	// 23 条 = 2+3+3+3+2×6，与 T1 文档预期一致
+	// 26 条 = 2+3+3+3+3+2×6，仅统计本用例种下的 11 个菜单；完整白名单见下方共享组件用例
 	var totalRows int64
 	require.NoError(t, db.Model(&system.SysAuthorityBtn{}).Count(&totalRows).Error)
 	require.EqualValues(t, totalGrants, totalRows)
-	require.Equal(t, 23, totalGrants)
+	require.Equal(t, 26, totalGrants)
 
 	// 不需要改造的菜单不得出现 view 按钮
 	require.EqualValues(t, 0, countActiveViewButtons(t, db, areaID))
@@ -135,7 +138,7 @@ func TestSyncViewButtonsIsIdempotent(t *testing.T) {
 
 func TestSyncViewButtonsSkipsMissingMenu(t *testing.T) {
 	db := viewButtonTestDB(t)
-	// 只建其中一个菜单，其余 9 个在库里不存在。
+	// 只建其中一个菜单，其余白名单菜单在库里不存在。
 	presentID := seedViewButtonMenu(t, db, "devRepair", 888, 1000, 1002)
 
 	require.NoError(t, syncViewButtons(db))
@@ -186,4 +189,89 @@ func TestSyncViewButtonsRepairsSoftDeletedAndDuplicateButtons(t *testing.T) {
 
 func TestSyncViewButtonsWithoutDatabase(t *testing.T) {
 	require.Error(t, syncViewButtons(nil))
+}
+
+func TestSyncViewButtonsCoversCustomPages(t *testing.T) {
+	db := viewButtonTestDB(t)
+
+	// 2026-12-04 追加的 4 个自定义页面，角色按线上 T1 实际授权关系。
+	deptID := seedViewButtonMenu(t, db, "energyDepartment", 888, 1000, 1001, 1002, 1004)
+	incomingID := seedViewButtonMenu(t, db, "qaIncoming", 888, 1000)
+	inprocessID := seedViewButtonMenu(t, db, "qaInprocess", 888, 1000, 1001)
+	finalID := seedViewButtonMenu(t, db, "qaFinal", 888, 1000, 1001)
+
+	require.NoError(t, syncViewButtons(db))
+
+	wantRoles := map[uint][]uint{
+		deptID:      {888, 1000, 1001, 1002, 1004},
+		incomingID:  {888, 1000},
+		inprocessID: {888, 1000, 1001},
+		finalID:     {888, 1000, 1001},
+	}
+	totalGrants := 0
+	for menuID, roles := range wantRoles {
+		require.EqualValues(t, 1, countActiveViewButtons(t, db, menuID))
+		var btn system.SysBaseMenuBtn
+		require.NoError(t, db.Where("sys_base_menu_id = ? AND name = ?", menuID, viewButtonName).First(&btn).Error)
+		require.Equal(t, viewButtonDesc, btn.Desc)
+
+		var grants []system.SysAuthorityBtn
+		require.NoError(t, db.Where("sys_menu_id = ? AND sys_base_menu_btn_id = ?", menuID, btn.ID).Find(&grants).Error)
+		require.Len(t, grants, len(roles))
+		gotRoles := make(map[uint]bool, len(grants))
+		for _, g := range grants {
+			gotRoles[g.AuthorityId] = true
+		}
+		for _, role := range roles {
+			require.True(t, gotRoles[role], "菜单 %d 应授权角色 %d", menuID, role)
+		}
+		totalGrants += len(roles)
+	}
+	require.Equal(t, 13, totalGrants)
+
+	var btnRows, grantRows int64
+	require.NoError(t, db.Unscoped().Model(&system.SysBaseMenuBtn{}).Count(&btnRows).Error)
+	require.EqualValues(t, 4, btnRows)
+	require.NoError(t, db.Model(&system.SysAuthorityBtn{}).Count(&grantRows).Error)
+	require.EqualValues(t, 13, grantRows)
+}
+
+func TestSyncViewButtonsCoversSharedComponentMenus(t *testing.T) {
+	db := viewButtonTestDB(t)
+
+	// 2026-12-04 按「所有含操作列的列表都要有查看」追加的 33 个共享组件菜单。
+	// 每个菜单都授给 888/1000，验证白名单内的菜单都会生成 view 按钮并补齐授权。
+	menus := []string{
+		"energyArea", "energyMeter", "energyPvDevice", "energyUsage", "energyPv",
+		"energyAlarmRule", "energyPrice", "energyFactor", "energyKpiTarget",
+		"devMaintainRecord", "devPredictRule", "devCheckItem",
+		"chemMaterial", "chemBom", "chemRoute", "chemSupplier", "chemCustomer",
+		"chemWarehouse", "chemLocation", "chemTeam", "chemUnit", "chemByproduct",
+		"chemPurOrder", "chemPurNotice", "chemPurInbound", "chemPurReturn",
+		"chemSalOrder", "chemSalNotice", "chemSalOutbound", "chemSalReturn",
+		"chemMfgReport", "qaItem", "qaSample",
+	}
+	require.Len(t, menus, 33)
+
+	ids := make([]uint, 0, len(menus))
+	for _, name := range menus {
+		ids = append(ids, seedViewButtonMenu(t, db, name, 888, 1000))
+	}
+
+	require.NoError(t, syncViewButtons(db))
+
+	for i, menuID := range ids {
+		require.EqualValues(t, 1, countActiveViewButtons(t, db, menuID), "菜单 %s 应有一条 view 按钮", menus[i])
+		var btn system.SysBaseMenuBtn
+		require.NoError(t, db.Where("sys_base_menu_id = ? AND name = ?", menuID, viewButtonName).First(&btn).Error)
+		var grants []system.SysAuthorityBtn
+		require.NoError(t, db.Where("sys_menu_id = ? AND sys_base_menu_btn_id = ?", menuID, btn.ID).Find(&grants).Error)
+		require.Len(t, grants, 2, "菜单 %s 应授权 888/1000", menus[i])
+	}
+
+	var btnRows, grantRows int64
+	require.NoError(t, db.Unscoped().Model(&system.SysBaseMenuBtn{}).Count(&btnRows).Error)
+	require.EqualValues(t, 33, btnRows)
+	require.NoError(t, db.Model(&system.SysAuthorityBtn{}).Count(&grantRows).Error)
+	require.EqualValues(t, 66, grantRows)
 }

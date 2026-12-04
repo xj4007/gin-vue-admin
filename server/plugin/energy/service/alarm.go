@@ -8,33 +8,33 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/plugin/energy/model"
 )
 
-// 报警引擎。
+// 提醒引擎。
 //
 // 只扫「用能超标」：
 //   - 碳排不在本项目范围内，不扫
 //   - 设备异常（功率因数/电压/电流）当前没有任何数据源，规则可配但永不触发，
 //     列表里会标注「未接入数据源」
 //
-// 幂等键是 (rule_id, period_desc)：同一条规则在同一个统计周期内只产生一条报警记录，
+// 幂等键是 (rule_id, period_desc)：同一条规则在同一个统计周期内只产生一条提醒记录，
 // 每天重复扫描不会刷屏。
 
 // ScanResult 扫描结果
 type ScanResult struct {
 	Date    string `json:"date"`
-	Created int    `json:"created"` // 新增报警数
+	Created int    `json:"created"` // 新增提醒数
 	Skipped int    `json:"skipped"` // 已存在而跳过
 	Rules   int    `json:"rules"`   // 参与扫描的规则数
 }
 
-// ScanAlarms 扫描指定日期是否触发用能超标报警。
+// ScanAlarms 扫描指定日期是否触发用能超标提醒。
 func ScanAlarms(date string) (*ScanResult, error) {
 	return scanAlarmsAt(date, time.Now())
 }
 
 // scanAlarmsAt 按指定触发时间扫描。
 //
-// 模拟历史数据时要让报警的 triggered_at 落在业务日期上，
-// 不能全部写成“今天”，否则报警列表按时间一看就是假的。
+// 模拟历史数据时要让提醒的 triggered_at 落在业务日期上，
+// 不能全部写成“今天”，否则提醒列表按时间一看就是假的。
 func scanAlarmsAt(date string, triggeredAt time.Time) (*ScanResult, error) {
 	if err := checkDate(date); err != nil {
 		return nil, err
@@ -156,7 +156,7 @@ func PrepareAlarmRule(r *model.AlarmRule) error {
 
 // ---- 记录 ----
 
-// HandleAlarmRecord 处理报警：确认 / 处理 / 关闭。
+// HandleAlarmRecord 处理提醒：确认 / 处理 / 关闭。
 func HandleAlarmRecord(id uint, status, handleBy, remark string) error {
 	switch status {
 	case model.AlarmConfirmed, model.AlarmHandled, model.AlarmClosed:
@@ -168,7 +168,7 @@ func HandleAlarmRecord(id uint, status, handleBy, remark string) error {
 		return err
 	}
 	if !exists {
-		return fmt.Errorf("报警记录不存在")
+		return fmt.Errorf("提醒记录不存在")
 	}
 	now := time.Now()
 	return global.GVA_DB.Model(&model.AlarmRecord{}).Where("id = ?", id).Updates(map[string]any{

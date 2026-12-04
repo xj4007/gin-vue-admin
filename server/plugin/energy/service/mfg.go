@@ -230,11 +230,24 @@ func PrepareWorkOrder(c *gin.Context, w *model.MfgWorkOrder) error {
 		}
 	}
 
+	// 计划号：选了来源计划就按计划主数据回填，保证工单上的计划号和计划页一致；
+	// 独立工单（planId=0）清空，避免编辑时残留上一张计划的编号。
+	if w.PlanID > 0 {
+		var plan model.MfgPlan
+		if err := global.GVA_DB.Select("id", "code").First(&plan, w.PlanID).Error; err != nil {
+			return fmt.Errorf("所选生产计划不存在，请重新选择")
+		}
+		w.PlanCode = plan.Code
+	} else {
+		w.PlanCode = ""
+	}
+
 	id := RecordID(c, w.ID)
 	if id == 0 {
 		// 新建：累计值一律从 0 开始，不信任表单传上来的值
 		w.DoneQty, w.BadQty = 0, 0
 		w.FeedStatus = model.FeedNone
+		w.InboundStatus = model.MfgInboundNone
 		if w.Status == "" {
 			w.Status = model.MfgOrderPending
 		}
@@ -243,7 +256,7 @@ func PrepareWorkOrder(c *gin.Context, w *model.MfgWorkOrder) error {
 
 	// 编辑：保留系统维护的累计值，否则表单一次保存就把进度清零了
 	var cur model.MfgWorkOrder
-	if err := global.GVA_DB.Select("done_qty", "bad_qty", "status", "feed_status").
+	if err := global.GVA_DB.Select("done_qty", "bad_qty", "status", "feed_status", "inbound_status").
 		First(&cur, id).Error; err != nil {
 		return fmt.Errorf("工单不存在")
 	}
@@ -261,6 +274,11 @@ func PrepareWorkOrder(c *gin.Context, w *model.MfgWorkOrder) error {
 	w.FeedStatus = cur.FeedStatus
 	if w.FeedStatus == "" {
 		w.FeedStatus = model.FeedNone
+	}
+	// 入库状态由生产入库单维护，编辑工单不能改
+	w.InboundStatus = cur.InboundStatus
+	if w.InboundStatus == "" {
+		w.InboundStatus = model.MfgInboundNone
 	}
 	if w.Status == "" {
 		w.Status = cur.Status
@@ -353,8 +371,9 @@ func refreshOrderProgress(tx *gorm.DB, orderID uint, keepStatus string) error {
 	var cur struct {
 		PlanQty   float64
 		OutputQty float64
+		PlanID    uint
 	}
-	if err = tx.Model(&model.MfgWorkOrder{}).Select("plan_qty", "output_qty").
+	if err = tx.Model(&model.MfgWorkOrder{}).Select("plan_qty", "output_qty", "plan_id").
 		Where("id = ?", orderID).Scan(&cur).Error; err != nil {
 		return err
 	}
@@ -364,11 +383,22 @@ func refreshOrderProgress(tx *gorm.DB, orderID uint, keepStatus string) error {
 	if keepStatus == model.MfgOrderClosed {
 		status = model.MfgOrderClosed
 	}
-	return tx.Model(&model.MfgWorkOrder{}).Where("id = ?", orderID).Updates(map[string]any{
+	if err = tx.Model(&model.MfgWorkOrder{}).Where("id = ?", orderID).Updates(map[string]any{
 		"done_qty": done,
 		"bad_qty":  agg.Bad,
 		"status":   status,
-	}).Error
+	}).Error; err != nil {
+		return err
+	}
+	// 报工变了，应入库量（分母）也跟着变，入库状态要重算。
+	if err = RefreshOrderInboundStatus(tx, orderID); err != nil {
+		return err
+	}
+	// 工单状态/入库状态变了，来源计划的状态可能跟着变（全部完成入库 → 计划已完成）。
+	if cur.PlanID > 0 {
+		return RefreshPlanStatus(tx, cur.PlanID)
+	}
+	return nil
 }
 
 // deriveOrderStatus 判定工单业务状态。

@@ -19,7 +19,7 @@ import (
 //   - 主数据只补不删；
 //   - 补齐生产计划/领料/报工/退料/联副产品，来料检验物料行；
 //   - 补光伏日数据、设备状态流水/维保/维修/预测规则；
-//   - 单据号/批号/报警时间按业务日期生成。
+//   - 单据号/批号/提醒时间按业务日期生成。
 //
 // 旧的 GenerateChemDemo 保留原入口，内部复用本文件的生成逻辑。
 
@@ -549,8 +549,13 @@ func createSimPendingOrder(refs *simRefs, b simBatch, rnd *rand.Rand) (*model.Mf
 	}
 	bom, _ := FindDefaultBom(b.productID)
 	route, _ := FindDefaultRoute(b.productID)
+	var planCode string
+	if b.planID > 0 {
+		_ = global.GVA_DB.Model(&model.MfgPlan{}).Select("code").Where("id = ?", b.planID).
+			Scan(&planCode).Error
+	}
 	order := &model.MfgWorkOrder{
-		Code: code, PlanID: b.planID, ProductID: b.productID,
+		Code: code, PlanID: b.planID, PlanCode: planCode, ProductID: b.productID,
 		PlanQty: b.qty, DoneQty: 0, BadQty: 0,
 		DeviceID: device.ID, DeptID: dept,
 		Team: team.Name, TeamID: team.ID,
@@ -558,7 +563,8 @@ func createSimPendingOrder(refs *simRefs, b simBatch, rnd *rand.Rand) (*model.Mf
 		DueDate:   b.date.AddDate(0, 0, 5).Format("2006-01-02"),
 		Status:    model.MfgOrderPending,
 		BatchNo:   batchNo, FeedStatus: model.FeedNone,
-		Remark:    "模拟数据：待生产，可完整演示流程",
+		InboundStatus: model.MfgInboundNone,
+		Remark:        "模拟数据：待生产，可完整演示流程",
 	}
 	if bom != nil {
 		order.BomID = bom.ID
@@ -655,8 +661,13 @@ func mkSimProduction(refs *simRefs, b simBatch, complete bool, periodEnd time.Ti
 		if e != nil {
 			return e
 		}
+		var planCode string
+		if b.planID > 0 {
+			_ = tx.Model(&model.MfgPlan{}).Select("code").Where("id = ?", b.planID).
+				Scan(&planCode).Error
+		}
 		order := model.MfgWorkOrder{
-			Code: code, PlanID: b.planID, ProductID: b.productID,
+			Code: code, PlanID: b.planID, PlanCode: planCode, ProductID: b.productID,
 			PlanQty: b.qty, DoneQty: 0, BadQty: 0,
 			DeviceID: device.ID, DeptID: dept,
 			Team: team.Name, TeamID: team.ID,
@@ -664,8 +675,9 @@ func mkSimProduction(refs *simRefs, b simBatch, complete bool, periodEnd time.Ti
 			DueDate:   at.AddDate(0, 0, 5).Format("2006-01-02"),
 			Status:    model.MfgOrderRunning,
 			BatchNo:   batchNo, BomID: bom.ID,
-			FeedStatus: model.FeedNone,
-			Remark:     "模拟数据",
+			FeedStatus:    model.FeedNone,
+			InboundStatus: model.MfgInboundNone,
+			Remark:        "模拟数据",
 		}
 		if route, e := FindDefaultRoute(b.productID); e == nil {
 			order.RouteID = route.ID
@@ -769,6 +781,7 @@ func mkSimProduction(refs *simRefs, b simBatch, complete bool, periodEnd time.Ti
 			reportCount = 1
 		}
 		remaining := totalReport
+		goodTotal := 0.0
 		for i := 0; i < reportCount; i++ {
 			part := remaining
 			if i < reportCount-1 {
@@ -800,7 +813,14 @@ func mkSimProduction(refs *simRefs, b simBatch, complete bool, periodEnd time.Ti
 			}).Error; e != nil {
 				return e
 			}
+			goodTotal = roundN(goodTotal+good, 4)
 			remaining = roundN(remaining-part, 2)
+		}
+
+		// 完成单的入库量按报工良品数走：工单「入库状态」的分母就是报工良品数，
+		// 入库量对不上会让演示数据永远停在「部分入库」，和真实业务口径不一致。
+		if complete {
+			outQty = roundN(goodTotal, 4)
 		}
 
 		// 完成单：成品入库 + 联副产品。
@@ -1123,7 +1143,7 @@ func generateSimulationDevHistory(r *SimulationRange, rnd *rand.Rand) error {
 			// 偶发故障，维修单与状态流水对得上。
 			if rnd.Intn(150) == 0 {
 				faultAt := runStart.Add(2 * time.Hour)
-				add(dev, faultAt, model.DevStatusRunning, model.DevStatusFault, "运行中报警")
+				add(dev, faultAt, model.DevStatusRunning, model.DevStatusFault, "运行中提醒")
 				add(dev, faultAt.Add(4*time.Hour), model.DevStatusFault, model.DevStatusRunning, "修复后恢复")
 			}
 		}
@@ -1171,7 +1191,7 @@ func generateSimulationDevHistory(r *SimulationRange, rnd *rand.Rand) error {
 	}
 
 	// 维修单：覆盖区间内，状态已修复。
-	faults := []string{"主轴异响", "密封泄漏", "传感器失效", "皮带打滑", "控制板报警", "轴承过热"}
+	faults := []string{"主轴异响", "密封泄漏", "传感器失效", "皮带打滑", "控制板异常", "轴承过热"}
 	for i := 0; i < simMinInt(10, len(devices)*2); i++ {
 		dev := devices[rnd.Intn(len(devices))]
 		d := r.Start.AddDate(0, 0, rnd.Intn(r.Days))
@@ -1370,7 +1390,7 @@ func generateSimulationPv(r *SimulationRange, rnd *rand.Rand) error {
 	return global.GVA_DB.CreateInBatches(&out, 500).Error
 }
 
-// ---- 报警 ----
+// ---- 提醒 ----
 
 func generateSimulationAlarms(r *SimulationRange) []string {
 	warnings := []string{}
@@ -1401,7 +1421,7 @@ func generateSimulationAlarms(r *SimulationRange) []string {
 	global.GVA_DB.Where("triggered_at >= ? AND triggered_at <= ?", start, end).
 		Order("triggered_at asc").Find(&records)
 	if len(records) == 0 {
-		// 阈值可能被调高；补一条边界记录，保证报警页有数据可演示。
+		// 阈值可能被调高；补一条边界记录，保证提醒页有数据可演示。
 		first := rules[0]
 		at := r.End.Add(-4 * time.Hour)
 		rec := model.AlarmRecord{
@@ -1418,7 +1438,7 @@ func generateSimulationAlarms(r *SimulationRange) []string {
 	statuses := []string{model.AlarmConfirmed, model.AlarmHandled, model.AlarmClosed}
 	recent := time.Now().AddDate(0, 0, -15)
 	for i, rec := range records {
-		// 近 15 天的报警保持待确认：首页工作台/报警中心需要有未处理事项。
+		// 近 15 天的提醒保持待确认：首页工作台/提醒中心需要有未处理事项。
 		if i%2 == 1 || rec.TriggeredAt.After(recent) {
 			continue
 		}
@@ -1511,35 +1531,8 @@ func generateSimulationReturns(r *SimulationRange, rnd *rand.Rand) []string {
 
 
 // syncSimulationPlanStatuses 按工单执行情况回写计划状态。
-// 计划页的「下达工单」按钮只对未完成计划显示；全部完工后应显示「已完成」。
+// 直接复用线上的推导规则：工单全部完成入库时计划才是「已完成」，
+// 保证模拟数据与真实业务口径一致，不再单独维护一套判断。
 func syncSimulationPlanStatuses() error {
-	var plans []model.MfgPlan
-	if err := global.GVA_DB.Find(&plans).Error; err != nil {
-		return err
-	}
-	for _, p := range plans {
-		var total, unfinished int64
-		if err := global.GVA_DB.Model(&model.MfgWorkOrder{}).
-			Where("plan_id = ?", p.ID).Count(&total).Error; err != nil {
-			return err
-		}
-		if total == 0 {
-			continue
-		}
-		if err := global.GVA_DB.Model(&model.MfgWorkOrder{}).
-			Where("plan_id = ? AND status NOT IN ?", p.ID,
-				[]string{model.MfgOrderFinished, model.MfgOrderClosed}).
-			Count(&unfinished).Error; err != nil {
-			return err
-		}
-		status := model.MfgPlanReleased
-		if unfinished == 0 {
-			status = model.MfgPlanDone
-		}
-		if err := global.GVA_DB.Model(&model.MfgPlan{}).Where("id = ?", p.ID).
-			Update("status", status).Error; err != nil {
-			return err
-		}
-	}
-	return nil
+	return RefreshPlanStatuses()
 }

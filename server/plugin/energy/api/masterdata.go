@@ -337,7 +337,7 @@ func routeStepsHandler(c *gin.Context) {
 		responseFail(c, err)
 		return
 	}
-	options, err := service.RouteDeviceClassOptions()
+	options, err := service.DeviceClassOptions()
 	if err != nil {
 		responseFail(c, err)
 		return

@@ -2,6 +2,7 @@ package service
 
 import (
 	"testing"
+	"time"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/plugin/energy/model"
 )
@@ -45,10 +46,37 @@ func TestGetDashboardBasics(t *testing.T) {
 		t.Errorf("排名合计应等于全厂综合能耗：%v vs %v", sum, d.Overview.TotalTce)
 	}
 	if d.Alarms == nil || d.Alarms.Recent == nil {
-		t.Errorf("报警区块不能是 nil，前端会崩")
+		t.Errorf("提醒区块不能是 nil，前端会崩")
 	}
 	if d.PV == nil || d.Targets == nil {
 		t.Errorf("光伏/目标区块不能是 nil")
+	}
+}
+
+func TestGetDashboardLatestUsesLatestDataMonth(t *testing.T) {
+	seedReportData(t) // 2025-04 与 2025-05 各一条全厂用电；最近有数据的月份是 2025-05
+
+	d, err := GetDashboardLatest("")
+	if err != nil {
+		t.Fatalf("取大屏默认月份失败: %v", err)
+	}
+	if d.Month != "2025-05" {
+		t.Errorf("默认月份应取最近有数据的 2025-05，实际 %q", d.Month)
+	}
+	if len(d.Trend) != 1 || d.Trend[0].Period != "2025-05-01" {
+		t.Errorf("趋势应按 2025-05 生成，实际 %+v", d.Trend)
+	}
+}
+
+func TestGetDashboardDefaultStaysCurrentMonth(t *testing.T) {
+	seedReportData(t) // 库里只有 2025-04/05 的历史数据
+
+	d, err := GetDashboard("")
+	if err != nil {
+		t.Fatalf("取大屏当月失败: %v", err)
+	}
+	if want := time.Now().Format("2006-01"); d.Month != want {
+		t.Errorf("GetDashboard 空月份应保持当月 %s，实际 %q", want, d.Month)
 	}
 }
 

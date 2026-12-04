@@ -625,6 +625,12 @@ func GetDeviceDashboard(start, end string) (*DeviceDashboard, error) {
 		if e != nil {
 			return nil, e
 		}
+		// 没有状态流水的设备按当前状态视为区间内保持不变。
+		// 设备台账刚导入时没有历史流水，如果直接按流水算，运开率会一律是 0，
+		// 和「设备 1000 台、994 台运行」的当前状态完全对不上。
+		if len(dur) == 0 {
+			dur = map[string]float64{d.Status: totalMinutes}
+		}
 		brief := DeviceStateBrief{
 			ID: d.ID, Code: d.Code, Name: d.Name, DeviceType: d.DeviceType, Status: d.Status,
 			FaultHours: roundN(dur[model.DevStatusFault]/60, 2),

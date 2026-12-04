@@ -16,6 +16,9 @@ const superAdminAuthority = "888"
 
 // Api 接口权限直接从路由表派生，加接口不会漏权限。
 func Api(ctx context.Context) {
+	// 先把历史 sys_apis 的「报警」组名改成「提醒」，再按新组名注册，
+	// 否则 FirstOrCreate 会按新组名再插一套重复接口。
+	renameAlarmAPIGroups()
 	entities := make([]model.SysApi, 0, len(api.MasterRoutes))
 	for _, r := range api.MasterRoutes {
 		entities = append(entities, model.SysApi{

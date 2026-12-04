@@ -2,6 +2,7 @@ package initialize
 
 import (
 	"context"
+	"errors"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	model "github.com/flipped-aurora/gin-vue-admin/server/model/system"
@@ -68,7 +69,7 @@ func Dictionary(ctx context.Context) {
 			},
 		},
 		{
-			Name: "报警级别", Type: "alarm_level", Status: &on, Desc: "报警严重程度",
+			Name: "提醒级别", Type: "alarm_level", Status: &on, Desc: "提醒严重程度",
 			SysDictionaryDetails: []model.SysDictionaryDetail{
 				{Label: "紧急", Value: "紧急", Sort: 1, Status: &on},
 				{Label: "重要", Value: "重要", Sort: 2, Status: &on},
@@ -87,23 +88,50 @@ func Dictionary(ctx context.Context) {
 		},
 	}
 	utils.RegisterDictionaries(dicts...)
-	if err := registerRouteDeviceClassDictionary(global.GVA_DB.WithContext(ctx)); err != nil {
-		zap.L().Error("注册工序设备类型字典失败", zap.Error(err))
+	if err := registerDeviceClassDictionary(global.GVA_DB.WithContext(ctx)); err != nil {
+		zap.L().Error("注册设备分类字典失败", zap.Error(err))
 	}
+	// 菜单/字典/接口/历史业务数据里残留的「报警」统一改成「提醒」。
+	renameAlarmWording()
 }
 
-func registerRouteDeviceClassDictionary(db *gorm.DB) error {
+// registerDeviceClassDictionary 保证「设备分类」字典存在，设备台账和工艺路线工序步骤共用这一份。
+func registerDeviceClassDictionary(db *gorm.DB) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		on := true
-		dict := model.SysDictionary{
-			Name: "工序设备类型", Type: energy.RouteDeviceClassDictType, Status: &on, Desc: "工艺路线工序步骤的设备类型",
+		var dict model.SysDictionary
+
+		// 已存在「设备分类」字典：尊重用户在字典管理里的增删改，不再重复播种。
+		err := tx.Where("type = ?", energy.DeviceClassDictType).First(&dict).Error
+		if err == nil {
+			return nil
 		}
-		result := tx.Where("type = ?", dict.Type).FirstOrCreate(&dict)
-		if result.Error != nil || result.RowsAffected == 0 {
-			return result.Error
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
 		}
 
-		// Only seed a new dictionary; edits, deletions, and disabled items survive restarts.
+		// 旧版本只有工序步骤专用的「工序设备类型(route_device_class)」：
+		// 原地改名迁移，保留用户已经维护的分类（例如调聚釜、除氢釜）。
+		err = tx.Where("type = ?", energy.LegacyRouteDeviceClassDictType).First(&dict).Error
+		if err == nil {
+			return tx.Model(&dict).Updates(map[string]any{
+				"name": "设备分类",
+				"type": energy.DeviceClassDictType,
+				"desc": "设备台账与工艺路线工序步骤共用的设备分类",
+			}).Error
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+
+		// 首次安装：新建字典并播种默认分类。
+		dict = model.SysDictionary{
+			Name: "设备分类", Type: energy.DeviceClassDictType, Status: &on,
+			Desc: "设备台账与工艺路线工序步骤共用的设备分类",
+		}
+		if err = tx.Create(&dict).Error; err != nil {
+			return err
+		}
 		classes := energy.DeviceClasses()
 		details := make([]model.SysDictionaryDetail, 0, len(classes))
 		for i, value := range classes {

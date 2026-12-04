@@ -20,7 +20,16 @@ func dashboardRoutes() []Route {
 			response.OkWithDetailed(data, "获取成功", c)
 		}),
 		route("大屏", "dashboard/kpi", "GET", "大屏聚合数据", func(c *gin.Context) {
-			data, err := service.GetDashboard(c.Query("month"))
+			// latest=1 只给大屏首次进入用：当月还没数据时回退到最近有数据的月份。
+			// 首页工作台不带 latest，仍按当月统计，避免把上月数据标成「本月」。
+			month := c.Query("month")
+			var data *service.DashboardData
+			var err error
+			if c.Query("latest") == "1" {
+				data, err = service.GetDashboardLatest(month)
+			} else {
+				data, err = service.GetDashboard(month)
+			}
 			if err != nil {
 				global.GVA_LOG.Error("获取大屏数据失败", zap.Error(err))
 				response.FailWithMessage(err.Error(), c)

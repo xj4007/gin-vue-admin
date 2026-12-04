@@ -25,5 +25,5 @@ func (p *plugin) Register(group *gin.Engine) {
 	initialize.Menu(ctx)       // 注册菜单
 	initialize.Dictionary(ctx) // 注册字典
 	initialize.Router(group)
-	initialize.Cron() // 报警扫描定时任务
+	initialize.Cron() // 提醒扫描定时任务
 }

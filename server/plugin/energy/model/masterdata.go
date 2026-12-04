@@ -235,8 +235,13 @@ func (p *RouteParameter) UnmarshalJSON(data []byte) error {
 }
 
 const (
-	RouteParameterMaxLength  = 120
-	RouteDeviceClassDictType = "route_device_class"
+	RouteParameterMaxLength = 120
+
+	// DeviceClassDictType 是「系统管理 → 字典管理 → 设备分类」的类型。
+	// 设备台账的「设备分类」和工艺路线工序步骤共用这一份字典。
+	DeviceClassDictType = "device_class"
+	// LegacyRouteDeviceClassDictType 是旧版本工序步骤专用的字典类型，仅用于启动时迁移。
+	LegacyRouteDeviceClassDictType = "route_device_class"
 )
 
 // RouteStep 工序步骤。
@@ -246,7 +251,7 @@ type RouteStep struct {
 	RouteID     uint           `json:"routeId" form:"routeId" gorm:"column:route_id;comment:工艺ID;index"`
 	Seq         int            `json:"seq" form:"seq" gorm:"column:seq;comment:工序顺序"`
 	StepName    string         `json:"stepName" form:"stepName" gorm:"column:step_name;comment:工序名称;size:80"`
-	DeviceClass string         `json:"deviceClass" form:"deviceClass" gorm:"column:device_class;comment:设备类型;size:40"`
+	DeviceClass string         `json:"deviceClass" form:"deviceClass" gorm:"column:device_class;comment:设备分类;size:40"`
 	StdHours    RouteParameter `json:"stdHours" form:"stdHours" gorm:"column:std_hours;comment:标准时长;size:120"`
 	Temperature RouteParameter `json:"temperature" form:"temperature" gorm:"column:temperature;comment:工艺温度;size:120"`
 	Pressure    RouteParameter `json:"pressure" form:"pressure" gorm:"column:pressure;comment:工艺压力;size:120"`
@@ -255,7 +260,7 @@ type RouteStep struct {
 
 func (RouteStep) TableName() string { return "mdm_route_step" }
 
-// DeviceClasses 是工序设备类型字典的初始选项。
+// DeviceClasses 是「设备分类」字典的初始选项（化工设备分类）。
 func DeviceClasses() []string {
 	return []string{"反应釜", "精馏塔", "储罐", "换热器", "泵", "压缩机", "冷凝器", "过滤器", "包装机", "其他"}
 }

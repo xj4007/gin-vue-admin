@@ -325,7 +325,7 @@ func seedDemoDev(start time.Time, months int, rnd *rand.Rand) error {
 			if err := global.GVA_DB.Create(&model.DevStatusLog{
 				DeviceID: dev.ID, FromStatus: model.DevStatusRunning, ToStatus: model.DevStatusFault,
 				ChangedAt: fd.Format("2006-01-02") + " 10:00:00",
-				Operator:  "张三", Remark: "运行中报警",
+				Operator:  "张三", Remark: "运行中提醒",
 			}).Error; err != nil {
 				return err
 			}
@@ -376,7 +376,7 @@ func seedDemoDev(start time.Time, months int, rnd *rand.Rand) error {
 	}
 
 	// 维修单：近 3 个月
-	faults := []string{"主轴异响", "液压漏油", "传感器失效", "皮带打滑", "控制板报警", "轴承过热"}
+	faults := []string{"主轴异响", "液压漏油", "传感器失效", "皮带打滑", "控制板异常", "轴承过热"}
 	for i := 0; i < 8; i++ {
 		dev := devices[rnd.Intn(len(devices))]
 		day := now.AddDate(0, -rnd.Intn(3), -rnd.Intn(28))

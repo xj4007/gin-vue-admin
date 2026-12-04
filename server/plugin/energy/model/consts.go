@@ -25,14 +25,14 @@ const (
 	ScopeThree = "范围3"
 )
 
-// 报警规则类型
+// 提醒规则类型
 const (
 	AlarmUsage  = "用能超标"
 	AlarmCarbon = "碳排超标"
 	AlarmDevice = "设备异常"
 )
 
-// 报警状态
+// 提醒状态
 const (
 	AlarmPending   = "待确认"
 	AlarmConfirmed = "已确认"

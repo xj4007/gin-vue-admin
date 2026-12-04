@@ -30,6 +30,8 @@ func setupImportDB(t *testing.T) *gorm.DB {
 		&model.Factor{}, &model.EnergyDaily{}, &model.PvDevice{}, &model.PvDaily{},
 		&model.AlarmRule{}, &model.AlarmRecord{}, &model.KpiTarget{},
 		&model.Material{}, &model.MfgProduct{}, &model.MfgPlan{}, &model.MfgWorkOrder{}, &model.MfgReport{},
+		&model.MfgFeeding{}, &model.MfgFeedingLine{}, &model.MfgInbound{}, &model.MfgInboundLine{},
+		&model.MfgInbound{}, &model.MfgInboundLine{},
 		&model.DevStatusLog{}, &model.DevMaintainPlan{}, &model.DevMaintainRecord{},
 		&model.DevRepairOrder{}, &model.DevPredictRule{},
 		&model.QaItem{}, &model.QaInspection{}, &model.QaInspectionDetail{},

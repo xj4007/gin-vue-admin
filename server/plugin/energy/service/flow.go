@@ -128,12 +128,13 @@ func GenerateOrderFromPlan(planID, teamID, deviceID, deptID uint, qty float64, o
 		}
 
 		w := &model.MfgWorkOrder{
-			Code: code, PlanID: plan.ID, ProductID: plan.ProductID,
+			Code: code, PlanID: plan.ID, PlanCode: plan.Code, ProductID: plan.ProductID,
 			PlanQty: qty, DeviceID: deviceID, DeptID: deptID,
 			Team: tm.Name, TeamID: tm.ID,
-			BatchNo:    batchNo,
-			FeedStatus: model.FeedNone,
-			StartDate:  plan.StartDate, DueDate: plan.EndDate,
+			BatchNo:       batchNo,
+			FeedStatus:    model.FeedNone,
+			InboundStatus: model.MfgInboundNone,
+			StartDate:     plan.StartDate, DueDate: plan.EndDate,
 			Status: model.MfgOrderPending,
 			Remark: fmt.Sprintf("由计划 %s 下达，操作人 %s", plan.Code, operator),
 		}

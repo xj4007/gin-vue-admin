@@ -6,6 +6,7 @@ import (
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/plugin/energy/model"
+	"github.com/flipped-aurora/gin-vue-admin/server/plugin/energy/service"
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
 )
@@ -106,4 +107,11 @@ func Gorm(ctx context.Context) {
 		return
 	}
 	seedFactors()
+
+	// 生产域新增字段/派生状态的启动回填：
+	// 老工单补计划号、按入库明细重算入库状态，计划按工单执行情况重算状态。
+	// 失败不影响启动，下次启动会再试一次。
+	if err := service.BackfillMfgStatuses(); err != nil {
+		zap.L().Error("回填生产工单/计划状态失败", zap.Error(err))
+	}
 }

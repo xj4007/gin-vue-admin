@@ -216,14 +216,15 @@ func RouteSteps(routeID uint) ([]model.RouteStep, error) {
 	return list, err
 }
 
-type RouteDeviceClassOption struct {
+type DeviceClassOption struct {
 	Label string `json:"label"`
 	Value string `json:"value"`
 }
 
-func RouteDeviceClassOptions() ([]RouteDeviceClassOption, error) {
-	dict, err := systemservice.DictionaryServiceApp.GetSysDictionary(model.RouteDeviceClassDictType, 0, nil)
-	options := make([]RouteDeviceClassOption, 0, len(dict.SysDictionaryDetails))
+// DeviceClassOptions 返回「设备分类」字典里启用中的分类，设备台账与工序步骤共用。
+func DeviceClassOptions() ([]DeviceClassOption, error) {
+	dict, err := systemservice.DictionaryServiceApp.GetSysDictionary(model.DeviceClassDictType, 0, nil)
+	options := make([]DeviceClassOption, 0, len(dict.SysDictionaryDetails))
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return options, nil
 	}
@@ -232,7 +233,7 @@ func RouteDeviceClassOptions() ([]RouteDeviceClassOption, error) {
 	}
 	for _, detail := range dict.SysDictionaryDetails {
 		if detail.Value != "" {
-			options = append(options, RouteDeviceClassOption{Label: detail.Label, Value: detail.Value})
+			options = append(options, DeviceClassOption{Label: detail.Label, Value: detail.Value})
 		}
 	}
 	return options, nil

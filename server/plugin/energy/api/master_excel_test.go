@@ -130,7 +130,7 @@ func TestMaterialMasterExcel(t *testing.T) {
 	db, router := setupMasterExcelAPI(t)
 	execMasterExcelFixture(t, db, &model.Unit{Code: "TON", Name: "吨"},
 		&model.Material{Code: "EXCLUDED", Name: "其他角色", MaterialRole: model.MatRoleParent, Category: model.MatCategoryRaw, Status: "启用"})
-	headers := []string{"物料编码", "物料名称", "物料角色", "类别", "规格型号", "单位", "纯度%", "pH", "水分%", "安全库存", "辅助属性", "状态"}
+	headers := []string{"物料编码", "物料名称", "物料角色", "类别", "规格型号", "单位", "纯度%", "pH", "水分%", "辅助属性", "状态"}
 	f := excelGET(t, router, "material/importTemplate")
 	if rows := excelRows(t, f); len(rows) != 1 || !slices.Equal(rows[0], headers) {
 		t.Fatalf("unexpected template rows: %v", rows)
@@ -138,7 +138,7 @@ func TestMaterialMasterExcel(t *testing.T) {
 	if code, msg, _ := excelPOST(t, router, "material", f); code == 0 || !strings.Contains(msg, "没有可导入") {
 		t.Fatalf("blank template was not rejected: %d %s", code, msg)
 	}
-	row := []any{"0001", "物料甲", "子项", "原料", "S-1", "TON", "99.5%", 7.25, 0.25, 12.125, "化验描述", "启用"}
+	row := []any{"0001", "物料甲", "子项", "原料", "S-1", "TON", "99.5%", 7.25, 0.25, "化验描述", "启用"}
 	excelSetRow(t, f, 2, row)
 	excelSetRow(t, f, 4, []any{"BAD", "", "子项", "未知类别", "", "未知单位", "abc"})
 	excelSetRow(t, f, 5, row)

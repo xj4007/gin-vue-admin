@@ -364,16 +364,16 @@ func GetWorkbench() (*Workbench, error) {
 		})
 	}
 
-	// ③ 待处理报警
+	// ③ 待处理提醒
 	var alarmOpen int64
-	// 报警状态只有「待确认/已确认/已处理/已关闭」四种，没有「待处理」。
-	// 这里原来写死字面量导致工作台永远显示 0，和报警列表对不上。
+	// 提醒状态只有「待确认/已确认/已处理/已关闭」四种，没有「待处理」。
+	// 这里原来写死字面量导致工作台永远显示 0，和提醒列表对不上。
 	alarmOpen = countOrLog(global.GVA_DB.Model(&model.AlarmRecord{}).
-		Where("status = ?", model.AlarmPending), "待确认报警")
+		Where("status = ?", model.AlarmPending), "待确认提醒")
 	if alarmOpen > 0 {
 		wb.Todo = append(wb.Todo, TodoItem{
-			Key: "alarm", Title: "报警待处理", Count: int(alarmOpen), Level: "warning",
-			Desc: "用能超标等报警还未处置", Route: "energyAlarmRecord",
+			Key: "alarm", Title: "提醒待处理", Count: int(alarmOpen), Level: "warning",
+			Desc: "用能超标等提醒还未处置", Route: "energyAlarmRecord",
 		})
 	}
 	wb.Month.AlarmOpen = int(alarmOpen)

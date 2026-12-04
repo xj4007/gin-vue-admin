@@ -6,6 +6,7 @@ import (
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/plugin/energy/model"
+	"gorm.io/gorm"
 )
 
 // BI 驾驶舱的生产统计聚合。
@@ -38,14 +39,36 @@ type ProductionStats struct {
 	AchieveQty  float64 `json:"achieveQty"`
 	AchieveRate float64 `json:"achieveRate"` // AchieveQty / PlanQty
 	// AvgYield 平均收率。化工最核心的生产指标：同样一吨料出多少货。
+	// 口径：区间内已完工工单的合格产出合计 ÷ 这些工单的全生命周期投料总量。
 	AvgYield    float64          `json:"avgYield"`
 	StatusCount map[string]int   `json:"statusCount"`
 	Daily       []ProdDaily      `json:"daily"`
 	ProductTop  []ProdProductTop `json:"productTop"`
 }
 
+// lastInboundOrders 每张工单最后一张已审核入库日期。
+// 工单没有独立完工时间字段，用最后一张入库日期判断区间内是否完工。
+func lastInboundOrders() *gorm.DB {
+	return global.GVA_DB.Table("mfg_inbound").
+		Select("order_id, MAX(inbound_date) AS last_inbound").
+		Where("status = ? AND deleted_at IS NULL", model.DocAudited).
+		Group("order_id")
+}
+
+// orderFeedTotals 每张工单的已审核投料总量（全生命周期）。
+// 算平均收率时必须用「同一批工单」的全生命周期投料，不能拿区间内投料去配区间内入库：
+// 化工批次跨月时，本月入库的是上月批的产出，本月投料对应的是本月新批，两者会错配。
+func orderFeedTotals() *gorm.DB {
+	return global.GVA_DB.Table("mfg_feeding_line AS l").
+		Select("h.order_id, COALESCE(SUM(l.actual_qty),0) AS qty").
+		Joins("JOIN mfg_feeding AS h ON h.id = l.feeding_id AND h.deleted_at IS NULL").
+		Where("l.deleted_at IS NULL AND h.status = ?", model.DocAudited).
+		Group("h.order_id")
+}
+
 // GetProductionStats 区间内生产统计。
-// 计划量/达成率按「区间内开工工单 + 当前在产工单」圈定，区间产出/收率按「入库日期/投料日期」统计。
+// 计划量/达成率按「区间内开工 + 当前在产 + 区间内完工」圈定工单；
+// 区间产出按入库日期统计；平均收率按区间内已完工工单的全生命周期投料量统计。
 func GetProductionStats(start, end string) (*ProductionStats, error) {
 	return getProductionStats(start, end, time.Now().Format("2006-01-02"))
 }
@@ -72,20 +95,20 @@ func getProductionStats(start, end, today string) (*ProductionStats, error) {
 		ProductTop:  []ProdProductTop{},
 	}
 
-	// 工单范围：区间内开工的工单 + 当前仍在产的工单。
-	// 只按开工日圈定，月初会把上月开工、仍在产的工单全部排除，
-	// 达成率突然变成 0，和首页「在产 X 张」对不上。
-	// 查历史区间时不并入「当前在产」状态，避免把现在的状态套到历史。
+	// 工单范围：区间内开工 + 当前在产 + 区间内完工。
+	// 只按开工日圈定，月初会把上月开工、仍在产/已完工的工单全部排除，
+	// 首页「在产」「已完工」都会变成 0。
+	// 查历史区间时不并入「当前在产」，避免把现在的状态套到历史。
 	activeStatuses := []string{model.MfgOrderPending, model.MfgOrderRunning}
-	orderScope := "(start_date >= ? AND start_date <= ?)"
-	orderArgs := []any{start, end}
-	achieveScope := "(w.start_date >= ? AND w.start_date <= ?)"
-	achieveArgs := []any{start, end}
+	orderScope := "((mfg_work_order.start_date >= ? AND mfg_work_order.start_date <= ?) OR (mfg_work_order.status = ? AND li.last_inbound >= ? AND li.last_inbound <= ?))"
+	orderArgs := []any{start, end, model.MfgOrderFinished, start, end}
+	achieveScope := "((w.start_date >= ? AND w.start_date <= ?) OR (w.status = ? AND li.last_inbound >= ? AND li.last_inbound <= ?))"
+	achieveArgs := []any{start, end, model.MfgOrderFinished, start, end}
 	if end >= today {
-		orderScope = "((start_date >= ? AND start_date <= ?) OR status IN ?)"
-		orderArgs = []any{start, end, activeStatuses}
-		achieveScope = "((w.start_date >= ? AND w.start_date <= ?) OR w.status IN ?)"
-		achieveArgs = []any{start, end, activeStatuses}
+		orderScope = "((mfg_work_order.start_date >= ? AND mfg_work_order.start_date <= ?) OR mfg_work_order.status IN ? OR (mfg_work_order.status = ? AND li.last_inbound >= ? AND li.last_inbound <= ?))"
+		orderArgs = []any{start, end, activeStatuses, model.MfgOrderFinished, start, end}
+		achieveScope = "((w.start_date >= ? AND w.start_date <= ?) OR w.status IN ? OR (w.status = ? AND li.last_inbound >= ? AND li.last_inbound <= ?))"
+		achieveArgs = []any{start, end, activeStatuses, model.MfgOrderFinished, start, end}
 	}
 
 	// 工单：按状态计数 + 汇总计划量。合格产出不在工单上算，
@@ -96,9 +119,10 @@ func getProductionStats(start, end, today string) (*ProductionStats, error) {
 		PlanQty float64
 	}
 	if err := global.GVA_DB.Model(&model.MfgWorkOrder{}).
-		Select("status, COUNT(*) as cnt, COALESCE(SUM(plan_qty),0) as plan_qty").
+		Select("mfg_work_order.status, COUNT(*) as cnt, COALESCE(SUM(mfg_work_order.plan_qty),0) as plan_qty").
+		Joins("LEFT JOIN (?) AS li ON li.order_id = mfg_work_order.id", lastInboundOrders()).
 		Where(orderScope, orderArgs...).
-		Group("status").Scan(&orders).Error; err != nil {
+		Group("mfg_work_order.status").Scan(&orders).Error; err != nil {
 		return nil, err
 	}
 	for _, o := range orders {
@@ -126,14 +150,15 @@ func getProductionStats(start, end, today string) (*ProductionStats, error) {
 	}
 	res.OutputQty = roundN(out.Qty, 4)
 
-	// 达成率分子：只取「区间内开工的工单」的已审核入库产出，与分母同一批工单。
+	// 达成率分子：与分母用同一批工单的已审核入库产出。
 	// 直接用区间内全部入库量会把上个月开工、这个月才入库的产出算进来，
-	// 而分母只含本月开工工单的计划量，达成率就会超过 100%。
+	// 而分母只含区间内工单的计划量，达成率就会超过 100%。
 	var achieved struct{ Qty float64 }
 	if err := global.GVA_DB.Table("mfg_inbound_line AS l").
 		Select("COALESCE(SUM(l.qty),0) AS qty").
 		Joins("JOIN mfg_inbound AS h ON h.id = l.inbound_id AND h.deleted_at IS NULL").
 		Joins("JOIN mfg_work_order AS w ON w.id = h.order_id AND w.deleted_at IS NULL").
+		Joins("LEFT JOIN (?) AS li ON li.order_id = w.id", lastInboundOrders()).
 		Where("l.deleted_at IS NULL AND h.status = ? AND "+achieveScope,
 			append([]any{model.DocAudited}, achieveArgs...)...).Scan(&achieved).Error; err != nil {
 		return nil, err
@@ -154,8 +179,25 @@ func getProductionStats(start, end, today string) (*ProductionStats, error) {
 	if res.PlanQty > 0 {
 		res.AchieveRate = roundN(res.AchieveQty/res.PlanQty, 4)
 	}
-	if res.FeedQty > 0 {
-		res.AvgYield = roundN(res.OutputQty/res.FeedQty, 4)
+	// 平均收率 = 区间内已完工工单的合格产出合计 ÷ 这些工单的投料总量合计。
+	// 不能直接拿 res.OutputQty/res.FeedQty：前者按入库日期、后者按投料日期，
+	// 跨月生产时两批货不是同一批，线上曾算出 154.9% 这种物理上不可能的值。
+	// 按工单全生命周期汇总既能保证分子分母同批，也与「已完工批次」口径一致。
+	var yieldAgg struct {
+		OutputQty float64
+		FeedQty   float64
+	}
+	if err := global.GVA_DB.Table("mfg_work_order AS w").
+		Select("COALESCE(SUM(w.output_qty),0) AS output_qty, COALESCE(SUM(f.qty),0) AS feed_qty").
+		Joins("LEFT JOIN (?) AS f ON f.order_id = w.id", orderFeedTotals()).
+		Joins("LEFT JOIN (?) AS li ON li.order_id = w.id", lastInboundOrders()).
+		Where("w.deleted_at IS NULL AND w.status = ?", model.MfgOrderFinished).
+		Where("((w.start_date >= ? AND w.start_date <= ?) OR (li.last_inbound >= ? AND li.last_inbound <= ?))", start, end, start, end).
+		Scan(&yieldAgg).Error; err != nil {
+		return nil, err
+	}
+	if yieldAgg.FeedQty > 0 {
+		res.AvgYield = roundN(yieldAgg.OutputQty/yieldAgg.FeedQty, 4)
 	}
 
 	// 日产量趋势：化工取生产入库（合格产出），旧的报工只做兜底

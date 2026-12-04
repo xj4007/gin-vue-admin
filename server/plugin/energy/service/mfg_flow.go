@@ -363,6 +363,7 @@ func BuildInspectPrefill(tx *gorm.DB, orderID uint) (*InspectPrefill, error) {
 
 // InboundPrefill 生产入库单新建时的默认值。
 // 有成品检验单就用它的合格数量当入库量，没有就留 0 让库管自己填。
+// 仓库/仓位由库管在单据上手填，这里不再带物料主数据的默认仓库/仓位。
 type InboundPrefill struct {
 	OrderID        uint    `json:"orderId"`
 	OrderCode      string  `json:"orderCode"`
@@ -372,8 +373,6 @@ type InboundPrefill struct {
 	MaterialName   string  `json:"materialName"`
 	Unit           string  `json:"unit"`
 	Qty            float64 `json:"qty"`
-	WarehouseID    uint    `json:"warehouseId"`
-	LocationID     uint    `json:"locationId"`
 	InspectionID   uint    `json:"inspectionId"`
 	InspectionCode string  `json:"inspectionCode"`
 }
@@ -385,15 +384,14 @@ func BuildInboundPrefill(tx *gorm.DB, orderID uint) (*InboundPrefill, error) {
 		return nil, fmt.Errorf("工单不存在")
 	}
 	var mat model.Material
-	if err := tx.Select("id", "code", "name", "unit", "default_warehouse").
+	if err := tx.Select("id", "code", "name", "unit").
 		First(&mat, wo.ProductID).Error; err != nil {
 		return nil, fmt.Errorf("工单的成品物料不存在，请检查工单")
 	}
 	out := &InboundPrefill{
 		OrderID: wo.ID, OrderCode: wo.Code, BatchNo: wo.BatchNo,
 		MaterialID: mat.ID, MaterialCode: mat.Code, MaterialName: mat.Name,
-		Unit: mat.Unit, WarehouseID: mat.DefaultWarehouse,
-		LocationID: firstLocationID(tx, mat.DefaultWarehouse),
+		Unit: mat.Unit,
 	}
 	var insp model.QaInspection
 	e := tx.Select("id", "code", "qualified_qty").

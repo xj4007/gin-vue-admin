@@ -21,7 +21,7 @@ const MaxMasterImportRows = 5000
 
 // 与物料主数据、设备台账列表中的列名和顺序一致。模板和导出共用这两组表头。
 var materialExcelHeaders = []string{
-	"物料编码", "物料名称", "物料角色", "类别", "规格型号", "单位", "纯度%", "pH", "水分%", "安全库存", "辅助属性", "状态",
+	"物料编码", "物料名称", "物料角色", "类别", "规格型号", "单位", "纯度%", "pH", "水分%", "辅助属性", "状态",
 }
 
 var deviceExcelHeaders = []string{
@@ -57,7 +57,7 @@ func DeviceExcelTemplate() (*excelize.File, error) {
 func ExportMaterialExcel(list []model.Material) (*excelize.File, error) {
 	return exportMasterExcel("物料主数据", materialExcelHeaders, list, func(m model.Material) []any {
 		return []any{m.Code, m.Name, m.MaterialRole, m.Category, m.Spec, m.Unit, m.Purity, m.Ph, m.Moisture,
-			m.SafetyStock, m.AuxAttr, m.Status}
+			m.AuxAttr, m.Status}
 	})
 }
 
@@ -420,7 +420,6 @@ func parseMaterialExcelRow(tx *gorm.DB, row *masterExcelRow) (model.Material, er
 		Purity:       row.number("纯度%", 0, 100, 3),
 		Ph:           row.number("pH", 0, 14, 3),
 		Moisture:     row.number("水分%", 0, 100, 3),
-		SafetyStock:  row.number("安全库存", 0, 9999999999.9999, 4),
 		AuxAttr:      row.text("辅助属性", false, 500),
 		Status:       row.choice("状态", "启用", []string{"启用", "停用"}),
 	}
@@ -445,7 +444,7 @@ func parseDeviceExcelRow(tx *gorm.DB, row *masterExcelRow, scope []uint) (model.
 		Vendor:      row.text("厂商", false, 100),
 		Model:       row.text("型号", false, 100),
 		RatedPower:  row.number("额定功率(kW)", 0, 9999999999.99, 2),
-		EnergyType:  row.choice("能耗类型", model.EnergyElectricity, energyTypeValues()),
+		EnergyType:  row.choice("能耗类型", model.EnergyElectricity, energyTypeValuesWithDB(tx)),
 		LoadFactor:  row.number("负载系数", 0.75, 1, 3),
 		DutyHours:   row.number("日运行(h)", 8, 24, 2),
 		Remark:      row.text("备注", false, 255),

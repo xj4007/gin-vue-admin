@@ -20,7 +20,7 @@ import (
 //   - 同步执行：24 个月的数据量在本地实测几十秒，前端给 10 分钟超时即可，
 //     不引入后台任务/任务表，少一套状态机。
 //   - 固定种子：同 seed 重跑得到同一套分布，演示时数字不会每次变。
-//   - 全量重建业务流水：库存/成本/报警要能整段对上，只清区间内数据反而会留下
+//   - 全量重建业务流水：库存/成本/提醒要能整段对上，只清区间内数据反而会留下
 //     期初库存和旧单据的勾稽断点。
 
 const (
@@ -196,7 +196,7 @@ func simulationCountSpecs() []simulationCountSpec {
 		{Group: "能源", Key: "energyRows", Label: "能源日用量", Model: &model.EnergyDaily{}, Date: "stat_date"},
 		{Group: "能源", Key: "deviceEnergy", Label: "设备日能耗", Model: &model.DeviceEnergy{}, Date: "stat_date"},
 		{Group: "能源", Key: "pvRows", Label: "光伏日数据", Model: &model.PvDaily{}, Date: "stat_date"},
-		{Group: "能源", Key: "alarms", Label: "报警记录", Model: &model.AlarmRecord{}, Date: "DATE(triggered_at)"},
+		{Group: "能源", Key: "alarms", Label: "提醒记录", Model: &model.AlarmRecord{}, Date: "DATE(triggered_at)"},
 
 		{Group: "设备", Key: "devStatusLogs", Label: "设备状态流水", Model: &model.DevStatusLog{}, Date: "changed_at"},
 		{Group: "设备", Key: "maintainPlans", Label: "维保计划", Model: &model.DevMaintainPlan{}, Date: "last_date"},
@@ -275,7 +275,7 @@ func SimulationPreviewData(startDate, endDate string, seed int64) (*SimulationPr
 		{"prices", "能源价格", &model.EnergyPrice{}, false},
 		{"factors", "折标煤因子", &model.Factor{}, false},
 		{"qaItems", "检验项", &model.QaItem{}, false},
-		{"alarmRules", "报警规则", &model.AlarmRule{}, false},
+		{"alarmRules", "提醒规则", &model.AlarmRule{}, false},
 	}
 	masters := make([]SimulationMasterStatus, 0, len(masterSpecs))
 	var missing []string
@@ -481,7 +481,7 @@ func ensureSimulationMasters(r *SimulationRange, rnd *rand.Rand) ([]string, erro
 	}
 	if countModel(&model.AlarmRule{}) == 0 {
 		if err := seedDemoAlarms(); err != nil {
-			return warnings, fmt.Errorf("补齐报警规则失败：%w", err)
+			return warnings, fmt.Errorf("补齐提醒规则失败：%w", err)
 		}
 	}
 	// KPI 目标按年度补齐；seedDemoTargets 只在当年没有目标时插入。

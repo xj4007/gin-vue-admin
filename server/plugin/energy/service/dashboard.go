@@ -19,7 +19,7 @@ type PvSummary struct {
 	GreenRatio float64 `json:"greenRatio"` // 自发自用 / 总用电量
 }
 
-// AlarmBrief 报警摘要（大屏轮播用，不带处理详情）
+// AlarmBrief 提醒摘要（大屏轮播用，不带处理详情）
 type AlarmBrief struct {
 	ID          uint    `json:"id"`
 	RuleName    string  `json:"ruleName"`
@@ -32,7 +32,7 @@ type AlarmBrief struct {
 	TriggeredAt string  `json:"triggeredAt"`
 }
 
-// AlarmSummary 报警概况
+// AlarmSummary 提醒概况
 type AlarmSummary struct {
 	Pending int64        `json:"pending"`
 	Recent  []AlarmBrief `json:"recent"`
@@ -53,8 +53,23 @@ type DashboardData struct {
 
 // GetDashboard 生成大屏数据。month 为空时取当月。
 func GetDashboard(month string) (*DashboardData, error) {
+	return getDashboard(month, false)
+}
+
+// GetDashboardLatest 生成大屏数据。month 为空时取全厂总表最近有数据的月份；
+// 一条数据都没有时才回退到当月。只给「大屏默认月份」使用：
+// 首页工作台仍走 GetDashboard 盯当月，避免把上月数据标成「本月」。
+func GetDashboardLatest(month string) (*DashboardData, error) {
+	return getDashboard(month, true)
+}
+
+func getDashboard(month string, preferLatest bool) (*DashboardData, error) {
 	if month == "" {
-		month = time.Now().Format("2006-01")
+		if preferLatest {
+			month = latestEnergyMonth()
+		} else {
+			month = time.Now().Format("2006-01")
+		}
 	}
 	start, end, err := monthRange(month)
 	if err != nil {
@@ -113,6 +128,19 @@ func GetDashboard(month string) (*DashboardData, error) {
 		}
 	}
 	return data, nil
+}
+
+// latestEnergyMonth 返回全厂总表最近有数据的月份（YYYY-MM）。
+// 只看总表，不能把区域分表当成“有数据”；没有总表数据时回退到当月。
+func latestEnergyMonth() string {
+	var latest string
+	err := plantLevel(global.GVA_DB.Model(&model.EnergyDaily{})).
+		Select("COALESCE(MAX(stat_date), '')").
+		Row().Scan(&latest)
+	if err == nil && len(latest) >= 7 {
+		return latest[:7]
+	}
+	return time.Now().Format("2006-01")
 }
 
 func pvSummary(start, end string) (*PvSummary, error) {

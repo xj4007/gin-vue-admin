@@ -1,7 +1,9 @@
 package service
 
 import (
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
@@ -170,20 +172,15 @@ func PrepareMfgInbound(c *gin.Context, h *model.MfgInbound, lines *[]model.MfgIn
 		if l.Qty <= 0 {
 			return fmt.Errorf("第 %d 行：入库数量必须大于 0", i+1)
 		}
-		if l.WarehouseID == 0 || l.LocationID == 0 {
-			// 页面上的仓库/仓位只是手填展示，过账不够就按成品物料的默认仓库/第一个仓位兜底
-			var mat model.Material
-			if err := global.GVA_DB.Select("id", "default_warehouse").First(&mat, l.MaterialID).Error; err == nil {
-				if l.WarehouseID == 0 {
-					l.WarehouseID = mat.DefaultWarehouse
-				}
-				if l.LocationID == 0 {
-					l.LocationID = firstLocationID(global.GVA_DB, l.WarehouseID)
-				}
-			}
-			if l.WarehouseID == 0 || l.LocationID == 0 {
-				return fmt.Errorf("第 %d 行：成品物料没有配置默认仓库/仓位，请先到物料主数据设置", i+1)
-			}
+		// 仓库/仓位是库管在单据上手填的，不引用物料主数据的默认仓库/仓位。
+		// 老单据可能只有 ID 没有名称（历史数据），保留兼容，审核时按 ID 反查名称。
+		l.WarehouseName = strings.TrimSpace(l.WarehouseName)
+		l.LocationName = strings.TrimSpace(l.LocationName)
+		if l.WarehouseName == "" && l.WarehouseID == 0 {
+			return fmt.Errorf("第 %d 行：请填写仓库", i+1)
+		}
+		if l.LocationName == "" && l.LocationID == 0 {
+			return fmt.Errorf("第 %d 行：请填写仓位", i+1)
 		}
 		if l.BatchNo == "" {
 			return fmt.Errorf("第 %d 行：请填写批号（化工必须按批次入库）", i+1)
@@ -206,7 +203,12 @@ func PostMfgInbound(tx *gorm.DB, h *model.MfgInbound, operator string) error {
 	}
 
 	var totalOut float64
-	for _, l := range lines {
+	for i := range lines {
+		l := &lines[i]
+		// 手填的仓库/仓位在过账前落到主数据 ID 上，库存台账才能和单据显示一致。
+		if err := resolveInboundStorage(tx, l, i+1); err != nil {
+			return err
+		}
 		if err := ApplyStock(tx, stockMove{
 			MaterialID: l.MaterialID, WarehouseID: l.WarehouseID, LocationID: l.LocationID,
 			BatchNo: l.BatchNo, Qty: l.Qty, Unit: l.Unit,
@@ -228,13 +230,116 @@ func PostMfgInbound(tx *gorm.DB, h *model.MfgInbound, operator string) error {
 	return nil
 }
 
+// resolveInboundStorage 把生产入库行上手填的仓库/仓位落到主数据 ID 上。
+//
+// 甲方不做仓储，仓库/仓位由库管在单据上直接填，不再引用物料主数据的默认仓库；
+// 但审核过账必须写 wms_stock 的 warehouse_id/location_id，所以这里按名称解析：
+//   - 名称已存在：引用现有档案，单据名称以档案为准；
+//   - 名称不存在：自动补一条主数据（备注标明来源），保证「填了就能审核」；
+//   - 老单据只有 ID 没有名称：按 ID 反查名称，保持原来的库存目标不变。
+//
+// 必须在审核事务内调用：解析、补档案、写明细 ID 与过账要么一起成功，要么一起回滚。
+func resolveInboundStorage(tx *gorm.DB, l *model.MfgInboundLine, row int) error {
+	name := strings.TrimSpace(l.WarehouseName)
+	locName := strings.TrimSpace(l.LocationName)
+
+	var wh model.Warehouse
+	if name == "" {
+		if l.WarehouseID == 0 {
+			return fmt.Errorf("第 %d 行：请填写仓库", row)
+		}
+		if err := tx.First(&wh, l.WarehouseID).Error; err != nil {
+			return fmt.Errorf("第 %d 行：仓库(ID %d)不存在，请重新填写仓库", row, l.WarehouseID)
+		}
+	} else {
+		err := tx.Where("name = ?", name).Order("id asc").First(&wh).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			code, e := NextDocCode(tx, "mdm_warehouse", "CK")
+			if e != nil {
+				return e
+			}
+			wh = model.Warehouse{Code: code, Name: name, Type: inferWarehouseType(name), Remark: "生产入库单手填自动创建"}
+			if e := tx.Create(&wh).Error; e != nil {
+				return fmt.Errorf("第 %d 行：仓库「%s」创建失败：%w", row, name, e)
+			}
+		} else if err != nil {
+			return err
+		}
+	}
+
+	var loc model.Location
+	if locName == "" {
+		if l.LocationID == 0 {
+			return fmt.Errorf("第 %d 行：请填写仓位", row)
+		}
+		if err := tx.First(&loc, l.LocationID).Error; err != nil {
+			return fmt.Errorf("第 %d 行：仓位(ID %d)不存在，请重新填写仓位", row, l.LocationID)
+		}
+	} else {
+		err := tx.Where("warehouse_id = ? AND name = ?", wh.ID, locName).Order("id asc").First(&loc).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			// 同名仓位已经挂在别的仓库下时不能悄悄复用，否则库存会对到错误仓库
+			var other model.Location
+			if e := tx.Where("name = ? AND warehouse_id <> ?", locName, wh.ID).First(&other).Error; e == nil {
+				var otherWh model.Warehouse
+				_ = tx.Select("name").First(&otherWh, other.WarehouseID).Error
+				return fmt.Errorf("第 %d 行：仓位「%s」已属于仓库「%s」，请核对仓库是否填错", row, locName, otherWh.Name)
+			}
+			code, e := NextDocCode(tx, "mdm_location", "CW")
+			if e != nil {
+				return e
+			}
+			loc = model.Location{Code: code, Name: locName, WarehouseID: wh.ID, Type: inferLocationType(locName), Remark: "生产入库单手填自动创建"}
+			if e := tx.Create(&loc).Error; e != nil {
+				return fmt.Errorf("第 %d 行：仓位「%s」创建失败：%w", row, locName, e)
+			}
+		} else if err != nil {
+			return err
+		}
+	}
+
+	l.WarehouseID, l.LocationID = wh.ID, loc.ID
+	l.WarehouseName, l.LocationName = wh.Name, loc.Name
+	return tx.Model(&model.MfgInboundLine{}).Where("id = ?", l.ID).Updates(map[string]any{
+		"warehouse_id":   l.WarehouseID,
+		"location_id":    l.LocationID,
+		"warehouse_name": l.WarehouseName,
+		"location_name":  l.LocationName,
+	}).Error
+}
+
+// inferWarehouseType 手填仓库没有类型时按名称猜一个，猜不到就留空。
+func inferWarehouseType(name string) string {
+	switch {
+	case strings.Contains(name, "原料"):
+		return "原料仓"
+	case strings.Contains(name, "辅料"):
+		return "辅料仓"
+	case strings.Contains(name, "成品"):
+		return "成品仓"
+	}
+	return ""
+}
+
+// inferLocationType 手填仓位没有类型时按名称猜一个：带「罐」的算罐区，其余算堆场。
+func inferLocationType(name string) string {
+	if strings.Contains(name, "罐") {
+		return model.LocationTank
+	}
+	return model.LocationArea
+}
+
 // UnpostMfgInbound 生产入库弃审：冲回成品库存
 func UnpostMfgInbound(tx *gorm.DB, h *model.MfgInbound, operator string) error {
 	var lines []model.MfgInboundLine
 	if err := tx.Where("inbound_id = ?", h.ID).Find(&lines).Error; err != nil {
 		return err
 	}
-	for _, l := range lines {
+	for i, l := range lines {
+		// 审核时已把手填名称解析成 ID；历史单据的 ID 也在。没有 ID 就无法定位冲回哪笔库存。
+		if l.WarehouseID == 0 || l.LocationID == 0 {
+			return fmt.Errorf("第 %d 行缺少仓库/仓位，无法冲回库存", i+1)
+		}
 		if err := checkStockAt(tx, l.MaterialID, l.WarehouseID, l.LocationID, l.BatchNo, l.Qty); err != nil {
 			return fmt.Errorf("批号「%s」的成品已出库，无法弃审：%w", l.BatchNo, err)
 		}
@@ -262,12 +367,8 @@ func UnpostMfgInbound(tx *gorm.DB, h *model.MfgInbound, operator string) error {
 // 用重算而不是累加：弃审、改单、补单都能自己修正回来。
 func updateOrderYield(tx *gorm.DB, orderID uint, _ float64) error {
 	// 合格产出 = 所有已审核生产入库单的合计
-	var out struct{ Qty float64 }
-	if err := tx.Table("mfg_inbound_line AS l").
-		Select("COALESCE(SUM(l.qty),0) AS qty").
-		Joins("JOIN mfg_inbound AS h ON h.id = l.inbound_id AND h.deleted_at IS NULL").
-		Where("h.order_id = ? AND h.status = ?", orderID, model.DocAudited).
-		Scan(&out).Error; err != nil {
+	outQty, err := auditedInboundQty(tx, orderID)
+	if err != nil {
 		return err
 	}
 
@@ -283,10 +384,10 @@ func updateOrderYield(tx *gorm.DB, orderID uint, _ float64) error {
 
 	yield := 0.0
 	if feed.Qty > 0 {
-		yield = roundN(out.Qty/feed.Qty, 4)
+		yield = roundN(outQty/feed.Qty, 4)
 	}
 	if err := tx.Model(&model.MfgWorkOrder{}).Where("id = ?", orderID).Updates(map[string]any{
-		"output_qty": roundN(out.Qty, 4),
+		"output_qty": roundN(outQty, 4),
 		"yield_rate": yield,
 	}).Error; err != nil {
 		return err
