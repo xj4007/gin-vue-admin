@@ -133,7 +133,7 @@ SELECT COUNT(*) FROM sys_authority_btns;   -- 0
 | 67 | energyFactor | 能耗折算 | plugin/energy/view/config/factor.vue | 52 | 888,1000 | masterCrud | 有（隐式） | ❌ 不需要：R1，折标煤系数配置项少，列表字段完整 |
 | 68 | energyKpiTarget | KPI 目标 | plugin/energy/view/config/kpiTarget.vue | 52 | 888,1000 | masterCrud | 有（隐式） | ❌ 不需要：R1，列表字段完整，无子表 |
 | 69 | energyLayout | 厂区布局 | plugin/energy/view/config/layout.vue | 52 | 888,1000 | 网格布局编辑器 | 无 | ❌ 不需要：R4，整体布局配置页，无记录列表 |
-| 76 | devStatus | 设备状态 | plugin/energy/view/dev/status.vue | 75 | 888,1000,1002 | 自定义 Tab（设备状态 + 状态流水） | 有（切换状态） | ❌ 不需要：R2，已有「状态流水」页签承载切换记录/审计信息；列表字段完整 |
+| 76 | devStatus | 设备状态 | plugin/energy/view/dev/status.vue | 75 | 888,1000,1002 | 自定义 Tab（设备状态 + 状态流水） | 有（切换状态） | ✅ **需要（2026-12-04 追加）**：按「所有含操作列的列表都要有查看」口径补齐；只读详情展示设备台账全字段，切换记录仍由「状态流水」页签承载（详见 14） |
 | 77 | devMaintainPlan | 维保计划 | plugin/energy/view/dev/maintainPlan.vue | 75 | 888,1000,1002 | masterCrud + 检查项明细子表 | 有（隐式；执行） | ✅ **需要**：检查项明细、保养内容、备注不在列表；「执行」是写操作，不能替代只读查看（详见 5.3） |
 | 78 | devMaintainRecord | 维保记录 | plugin/energy/view/dev/maintainRecord.vue | 75 | 888,1000,1002 | masterCrud + 检查项结果 | 有（隐式；详情） | ❌ 不需要：R2，已有「详情」按钮展示检查项实际值/判定/备注 |
 | 79 | devRepair | 设备维修 | plugin/energy/view/dev/repair.vue | 75 | 888,1000,1002 | masterCrud | 有（隐式） | ✅ **需要**：列表缺故障原因、处理措施、报修人、修复时间、备注等维修档案关键字段（详见 5.4） |
@@ -305,8 +305,11 @@ SELECT COUNT(*) FROM sys_authority_btns;   -- 0
 | 8 | 128 | chemFeeding | docCrud | view / 查看 | 2（888,1000） |
 | 9 | 284 | chemMfgReturn | docCrud | view / 查看 | 2（888,1000） |
 | 10 | 129 | chemMfgInbound | docCrud | view / 查看 | 2（888,1000） |
+| 11 | 76 | devStatus | 自定义表格 | view / 查看 | 3（888,1000,1002） |
 
-> 合计按钮权限关联应为 **23 条**（2+3+3+3+2×6 = 23）。
+> 初始 10 个菜单合计按钮权限关联应为 **23 条**（2+3+3+3+2×6 = 23）；
+> 2026-12-04 追加设备状态后为 **11 个菜单、26 条**（+3）；同日再按「所有含操作列」口径追加
+> 33 个共享组件菜单，最终白名单 **44 个**，详见第 14 节。
 
 ### 5.9 详情数据来源建议（复用现有只读接口，不新增写接口）
 
@@ -722,7 +725,7 @@ SELECT COUNT(*) FROM sys_authority_btns;
 
 ### 13.5 权限点落库方案与当前状态
 
-- 后端白名单（`viewDetailMenuNames`）与 T1 第 5.8 节逐项一致，共 **10 个**菜单；
+- 后端白名单（`viewDetailMenuNames`）与 T1 第 5.8 节逐项一致，共 **10 个**菜单（2026-12-04 已扩到 44 个，见第 14 节）；
 - `Menu(ctx)` 在菜单注册与角色授权完成后调用 `ensureViewButtons()`，因此正常启动后：
   - `sys_base_menu_btns`：**10 条**有效 `name=view / desc=查看`；
   - `sys_authority_btns`：按 `sys_authority_menus` 当前角色补齐 **23 条**（设备/报警/维保/维修 2/3/3/3 + 化工单据 2×6）；
@@ -749,3 +752,132 @@ SELECT COUNT(*) FROM sys_authority_btns;
 ### 13.8 最终结论
 
 **复核通过（PASS）**。T1 判定矩阵保持完整并保留所有「不需要」原因；T2~T4 实际实现与 T1 清单 A 一一对应，T1 清单 B 无越界；权限点方案（10 个按钮 + 23 条角色授权、幂等、按菜单现有角色补齐）与后端实现一致；验证报告、构建与测试证据齐全。仅有 2 项已知遗留：预先存在的 `TestDeviceMasterExcel` 死锁与「服务重启后按钮权限落库」的部署动作，均不影响本次改造验收。
+
+### 13.9 线上部署（2026-12-03）
+
+- **目标**：`http://129.204.53.183:9005`，项目目录 `/www/dk_project/dk_app/gva`，compose 项目 `energy`。
+- **部署前备份**（`/www/dk_project/dk_app/gva/backup/view-detail-20261203-094223/`）：
+  - `gva-before-view-detail.sql.gz`（全库，384K，`gzip -t` 通过）；
+  - `button-tables-before.sql.gz`（`sys_base_menu_btns` / `sys_authority_btns` 两表，906B）；
+  - `src-before-view-detail.tar.gz`（8 个待改源文件）；
+  - 旧镜像 tag：`energy-server:before-view-detail-20261203-094223`（`401cc28aaf9b`）、`energy-web:before-view-detail-20261203-094223`（`5f38af3e9e0e`）。
+- **部署内容**：仅同步 T2/T3/T4 的 10 个源码文件（`server/plugin/energy/initialize/{menu.go,view_button.go,view_button_test.go}` + 2 个共享组件 + 5 个页面），`docker compose build server web` 成功，`docker compose up -d --no-deps server web` 仅重建 `energy-server` / `energy-web`，`energy-mysql` 未动。新镜像：`energy-server` `b7fd6c693b1e`、`energy-web` `d3cdb4cc5c91`。
+- **线上核验**：
+  - `sys_base_menu_btns`：**10 条**有效 `name=view/desc=查看`，仅命中 T1 清单 A，无清单外按钮、无重复；
+  - `sys_authority_btns`：按线上实际角色补齐 **33 条**（线上 `admin_test` 实际授权菜单为 62 条、目标 10 菜单角色数与本地快照不同：设备/报警/维保/维修为 5/4/3/3，化工单据各 3；角色含 888/1000/1001/1002/1004，均按 `sys_authority_menus` 现有关系生成）；
+  - 前端新构建 chunk 已包含 `detailExtra` / `查看`（`masterCrud` 19,607B、`docCrud` 22,517B、`record` 10,432B、`device` 7,779B）；
+  - `POST /api/menu/getMenu` 以 `admin_test` 登录返回的 10 个目标菜单均带 `btns: {view: 1000}`，页面可见【查看】；
+  - 首页 `GET /` 200，服务日志 `服务已启动，监听 :8888`、无 panic / 初始化失败。
+- **回滚**：恢复 `src-before-view-detail.tar.gz` 后 `docker tag` 旧镜像 tag 回 `latest`，再 `docker compose up -d --no-deps server web`；按钮权限可用备份的 `button-tables-before.sql.gz` 恢复（部署前两表均为 0 行）。
+
+---
+
+## 14. 2026-12-04 追加：设备状态【查看】与【切换状态】按钮权限
+
+> 本节是第 13 节之后的最新变更记录；第 13 节的 10 个菜单 / 23 条授权为 2026-12-01 初始口径，
+> 追加设备状态后为 **11 个菜单 / 26 条授权**（本地快照；线上按实际角色补齐）。
+
+### 14.1 缺陷与根因
+
+- 缺陷 1：线上取消 [隆桥]（`admin_test`，角色 1000）的【切换状态】权限后，页面仍显示按钮，
+  点开表单提交才提示「权限不足」。
+  - 根因 A：`web/src/plugin/energy/view/dev/status.vue` 的操作列直接渲染按钮，未读取
+    `useBtnAuth()`（`route.meta.btns`）。
+  - 根因 B：`devStatus` 菜单原本没有 `switchStatus` 按钮权限点；用户实际取消的是
+    「接口权限」里的 `POST /energy/dev/switchStatus`（casbin），页面无从感知。
+- 缺陷 2：按「所有含【操作】列的列表都要有【查看】」口径，`devStatus` 原先没有【查看】。
+  T1 曾以「已有状态流水页签」为由判定不需要，现按最新口径追加。
+
+### 14.2 实现
+
+| 层 | 文件 | 变更 |
+| --- | --- | --- |
+| 后端 | `server/plugin/energy/initialize/view_button.go` | `viewDetailMenuNames` 追加 `devStatus`；抽出通用 `ensureMenuButton`（软删恢复/重复清理），供查看与操作按钮复用 |
+| 后端 | `server/plugin/energy/initialize/action_button.go`（新增） | 幂等创建 `switchStatus/切换状态` 按钮；仅在首次创建或按钮无授权时，按 `casbin_rule` 中 `POST /energy/dev/switchStatus` 的角色 ∩ 菜单角色播种；之后尊重角色管理「分配按钮」的人工选择 |
+| 后端 | `server/plugin/energy/initialize/menu.go` | `Menu(ctx)` 末尾追加 `ensureActionButtons()` |
+| 前端 | `web/src/plugin/energy/view/dev/status.vue` | 操作列按 `btnAuth.view` / `btnAuth.switchStatus` 渲染【查看】【切换状态】；两者都无权限时整列隐藏；新增只读设备详情弹窗（部门/区域名称映射，无写操作） |
+| 测试 | `server/plugin/energy/initialize/{view_button_test.go,action_button_test.go}` | view 白名单扩到 44 个（新增 33 个共享组件用例 33 按钮/66 授权）；action button 6 个用例（按接口权限播种、无菜单权限不授、尊重人工取消、幂等、菜单缺失跳过、nil DB） |
+
+### 14.3 本地验证（2026-12-04）
+
+- 模拟线上：删除角色 1000 的 `switchStatus` casbin 策略后重启隔离后端（8890）。
+  - `sys_base_menu_btns`：`devStatus` 生成 `view/查看` + `switchStatus/切换状态`；
+  - `sys_authority_btns`：`view` 授 888/1000/1002；`switchStatus` 只授 888/1002，角色 1000 无授权；
+  - `admin_test` 的 `POST /menu/getMenu`：`devStatus.btns = {"view":1000}`（无 `switchStatus`）；
+  - `POST /energy/dev/switchStatus` 仍返回 `{"code":7,"msg":"权限不足"}`（接口保护不变）；
+  - Playwright：角色 1000 操作列只有【查看】，点击弹出完整「设备详情」；角色 888 操作列有
+    【查看】+【切换状态】，切换弹窗正常。截图：
+    `docs/screenshots/dev-status-role1000-buttons-20261204.png`、
+    `docs/screenshots/dev-status-role1000-detail-20261204.png`、
+    `docs/screenshots/dev-status-admin-buttons-20261204.png`。
+- 单测：`go test -count=1 ./plugin/energy/initialize/` PASS；
+  `go test -count=1 -skip '^TestDeviceMasterExcel$' ./plugin/energy/...` PASS；`go build ./...` PASS；
+  前端 `npm run build` PASS、ESLint 无告警。
+
+### 14.4 全量【查看】按钮审计（2026-12-04）
+
+口径：能碳平台业务菜单中的「数据记录列表 + 有行级操作列」。2026-12-04 部署后线上共 44 个菜单具备
+`view/查看`（初始 10 个 + 设备状态 + 33 个共享组件页面）。
+
+**A. 本次已纳入【查看】、主列表使用 `masterCrud` / `docCrud` 共享组件的列表（33 个）**
+已加入后端 `viewDetailMenuNames`，启动后自动创建 `view/查看` 并按菜单现有角色补齐授权；
+通用只读详情自动生效，无需逐页改代码：
+
+`energyArea`、`energyMeter`、`energyPvDevice`、`energyUsage`、`energyPv`、`energyAlarmRule`、
+`energyPrice`、`energyFactor`、`energyKpiTarget`、`devMaintainRecord`、`devPredictRule`、
+`devCheckItem`、`chemMaterial`、`chemBom`、`chemRoute`、`chemSupplier`、`chemCustomer`、
+`chemWarehouse`、`chemLocation`、`chemTeam`、`chemUnit`、`chemByproduct`、`chemPurOrder`、
+`chemPurNotice`、`chemPurInbound`、`chemPurReturn`、`chemSalOrder`、`chemSalNotice`、
+`chemSalOutbound`、`chemSalReturn`、`chemMfgReport`、`qaItem`、`qaSample`
+（`chemMaterial`/`chemBom`/`chemRoute`/`energyPrice` 的「父子物料/配比明细/工序步骤/分时时段」
+抽屉是二级子表入口，主列表本身仍走共享组件；`chemMfgReport` 等个别页面列表字段已较完整，
+详情价值需产品确认）。
+
+**B. 仍缺【查看】的自定义表格（4 个菜单，按用户确认暂缓）**
+需要单独加只读弹窗或复用既有明细入口：
+
+`energyDepartment`（部门管理，已有成员入口）、
+`qaIncoming` / `qaInprocess` / `qaFinal`（共用 `qa/inspection.vue`，已有明细/COA 入口）。
+
+**C. 不含行级操作列、无需【查看】的页面**
+驾驶舱/分析/报表/大屏/单页表单/导入/布局/库存台账/库存流水/过磅/成本核算等，按原判定原则不纳入。
+
+> 结论：A 组 33 个已按用户确认批量补齐并上线（线上 44 条 view / 132 条授权）；B 组 4 个
+> （部门管理、来料/过程/成品检验）本次暂缓，后续需逐页确认是否复用既有明细入口，
+> 避免与「明细/详情/COA/成员」等入口重复。
+
+### 14.5 线上部署（2026-12-04 08:43）
+
+- 备份：`/www/dk_project/dk_app/gva/backup/devstatus-perm-20261204-0840/`
+  - `gva-before-devstatus-perm.sql.gz`（全库 373K，`gzip -t` 通过）；
+  - `button-tables-before.sql.gz`（两表，1.2K）；
+  - `src-before.tar.gz`（3 个旧源文件）；
+  - 旧镜像 tag：`energy-server:before-devstatus-perm-20261204-0840`（`e6c332b40a84`）、
+    `energy-web:before-devstatus-perm-20261204-0840`（`b6fc16bdf6cb`）。
+- 同步文件：`server/plugin/energy/initialize/{action_button.go,action_button_test.go,menu.go,view_button.go,view_button_test.go}`、
+  `web/src/plugin/energy/view/dev/status.vue`；`docker compose build server web` 成功，
+  `up -d --no-deps server web` 仅重建 `energy-server` / `energy-web`，`energy-mysql` 未动。
+  新镜像：`energy-server b41a8ac2b9f7`、`energy-web 76f4a1a2d3a7`。
+- 线上核验：
+  - `sys_base_menu_btns`：44 条有效 `view/查看`，`devStatus` 另有 1 条 `switchStatus/切换状态`；
+  - `sys_authority_btns`：view 授权 132 条、switchStatus 授权 2 条（888/1002，1000 无）；
+  - `admin_test` 的 `POST /api/menu/getMenu`：`devStatus.btns = {"view":1000}`，无 switchStatus；
+  - `admin`：`devStatus.btns = {"switchStatus":888,"view":888}`；
+  - Playwright：admin_test 设备状态操作列只有【查看】，详情正常；admin 两个按钮均出现且切换弹窗正常；
+    共享组件页「计量仪表」出现【查看】并正常打开详情；
+  - 首页 200，服务日志无 panic / 初始化失败。
+- 回滚：恢复 `src-before.tar.gz`，把旧镜像 tag 回 `latest` 后 `up -d --no-deps server web`；
+  按钮两表可用 `button-tables-before.sql.gz` 恢复（部署前线上为 10 条 view）。
+
+### 13.10 追加：部门管理与三个检验页（2026-12-04）
+
+- **背景**：2026-12-04 按「所有含【操作】列的列表都要有【查看】」口径，线上已先扩展到 44 个共享组件菜单（10 个初始清单 + `devStatus` + 33 个 masterCrud/docCrud 页面）。`部门管理`、`来料检验`、`过程检验`、`成品检验` 因属自定义页面，未在该批白名单内。
+- **本次追加**：后端白名单新增 `energyDepartment`、`qaIncoming`、`qaInprocess`、`qaFinal`；前端 `master/department.vue` 新增受 `useBtnAuth().view` 控制的【查看】+ 只读部门信息/成员列表；`qa/inspection.vue` 通过 masterCrud 通用【查看】+ `#detailExtra` 只读展示检验结果，来料检验额外展示物料检验行。
+- **测试**：`go test -count=1 ./plugin/energy/initialize/` 通过（新增 `TestSyncViewButtonsCoversCustomPages`，覆盖 4 菜单、13 条角色授权）；`go test -skip '^TestDeviceMasterExcel$' ./plugin/energy/...` 通过；`npm run build` 通过。
+- **线上部署（2026-12-04 15:21–15:25）**：备份 `/www/dk_project/dk_app/gva/backup/view-detail-plus4-20261204-152127/`（全库 + 按钮两表 + 源文件 + 旧镜像 tag）；重建 `energy-server` / `energy-web`，MySQL 未动。
+- **线上结果**：`sys_base_menu_btns` 由 44 增至 **48**，`sys_authority_btns` 由 132 增至 **145**；4 个菜单分别授权：
+  - `energyDepartment`：888,1000,1001,1002,1004（5）
+  - `qaIncoming`：888,1000（2）
+  - `qaInprocess`：888,1000,1001（3）
+  - `qaFinal`：888,1000,1001（3）
+- **验证**：`admin_test` 的 `/api/menu/getMenu` 返回 4 个菜单均带 `btns: {view: 1000}`；线上新 chunk `department.B6DFR2kd.js` 含「查看部门/部门成员」，`inspection.BWI5olJE.js` 含 `detailExtra/检验结果`；首页 200，服务无 panic。
