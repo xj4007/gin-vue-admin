@@ -34,7 +34,7 @@
         <el-tag v-if="pendingCount > 0" type="danger" size="large" effect="dark">
           待确认 {{ pendingCount }} 条
         </el-tag>
-        <el-tag v-else type="success" size="large">暂无待确认报警</el-tag>
+        <el-tag v-else type="success" size="large">暂无待确认提醒</el-tag>
         <span style="margin-left: 16px">
           <el-date-picker
             v-model="scanDate"
@@ -97,7 +97,7 @@
       </div>
     </div>
 
-    <el-dialog v-model="dialogVisible" title="处理报警" width="520px">
+    <el-dialog v-model="dialogVisible" title="处理提醒" width="520px">
       <el-descriptions :column="1" border size="small" style="margin-bottom: 16px">
         <el-descriptions-item label="规则">{{ current.ruleName }}</el-descriptions-item>
         <el-descriptions-item label="周期">{{ current.periodDesc }}</el-descriptions-item>
@@ -123,14 +123,14 @@
       </template>
     </el-dialog>
 
-    <!-- 查看报警记录：只读快照 + 处理信息，只有「关闭」，不出现「处理」等写操作。
+    <!-- 查看提醒记录：只读快照 + 处理信息，只有「关闭」，不出现「处理」等写操作。
          列表只展示部分字段，处理时间/处理说明/规则快照只能在这里看到。 -->
-    <el-dialog v-model="detailVisible" title="查看报警记录" width="780px" top="6vh">
+    <el-dialog v-model="detailVisible" title="查看提醒记录" width="780px" top="6vh">
       <div v-if="detailRow" class="alarm-detail">
         <el-descriptions :column="2" border>
-          <template #title>报警快照</template>
+          <template #title>提醒快照</template>
           <el-descriptions-item label="规则名称">{{ text(detailRow.ruleName) }}</el-descriptions-item>
-          <el-descriptions-item label="报警类型">{{ text(detailRow.alarmType) }}</el-descriptions-item>
+          <el-descriptions-item label="提醒类型">{{ text(detailRow.alarmType) }}</el-descriptions-item>
           <el-descriptions-item label="级别">
             <el-tag :type="levelType(detailRow.level)" size="small">{{ text(detailRow.level) }}</el-tag>
           </el-descriptions-item>
@@ -271,7 +271,7 @@
       const res = await alarmRecordApi.scan({ date })
       if (res.code === 0) {
         const r = res.data
-        ElMessage.success(`扫描 ${r.rules} 条规则，新增 ${r.created} 条报警，跳过 ${r.skipped} 条`)
+        ElMessage.success(`扫描 ${r.rules} 条规则，新增 ${r.created} 条提醒，跳过 ${r.skipped} 条`)
         load()
         loadPending()
       } else {
@@ -328,7 +328,7 @@
     margin: 0 4px;
     color: #c0c4cc;
   }
-  /* 查看弹窗：处理信息/规则快照与报警快照分开，长文本保留换行 */
+  /* 查看弹窗：处理信息/规则快照与提醒快照分开，长文本保留换行 */
   .detail-block {
     margin-top: 14px;
   }

@@ -58,10 +58,12 @@
       { prop: 'theoryQty', label: '理论用量', type: 'number', width: 110, readonly: true },
       { prop: 'actualQty', label: '实际投料', type: 'number', width: 110, sumQty: true },
       { prop: 'unit', label: '单位', width: 70 },
-      { prop: 'warehouseId', label: '仓库', type: 'warehouse', width: 120 },
-      { prop: 'locationId', label: '仓位', type: 'location', width: 120 },
-      { prop: 'stockQty', label: '库存', type: 'text', width: 90 },
-      { prop: 'batchNo', label: '原料批号', width: 150, placeholder: '追溯用' }
+      // 下面 4 项由工单/物料主数据自动带出，编辑时隐藏，避免用户误改；
+      // 新增弹窗仍保留，方便首次开单时选择仓库和批号。
+      { prop: 'warehouseId', label: '仓库', type: 'warehouse', width: 120, editHidden: true },
+      { prop: 'locationId', label: '仓位', type: 'location', width: 120, editHidden: true },
+      { prop: 'stockQty', label: '库存', type: 'text', width: 90, editHidden: true },
+      { prop: 'batchNo', label: '原料批号', width: 150, placeholder: '追溯用', editHidden: true }
     ]
   }
 </script>

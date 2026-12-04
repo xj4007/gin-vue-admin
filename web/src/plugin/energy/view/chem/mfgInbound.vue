@@ -52,9 +52,10 @@
       { prop: 'qty', label: '入库数量', type: 'number', width: 130, sumQty: true },
       { prop: 'unit', label: '单位', width: 80 },
       { prop: 'batchNo', label: '批号', width: 160, placeholder: '必填' },
-      // 甲方不做仓储：仓库/仓位只做单据手填展示，过账按成品默认仓库兜底
-      { prop: 'warehouseName', label: '仓库', width: 120, placeholder: '手填' },
-      { prop: 'locationName', label: '仓位', width: 120, placeholder: '手填' },
+      // 甲方不做仓储：仓库/仓位由库管在单据上手填，不引用物料主数据的默认仓库/仓位；
+      // 审核时后端按填写的名称对应仓库/仓位主数据（名称不存在会自动补档），库存过账到填写的仓位
+      { prop: 'warehouseName', label: '仓库', width: 120, placeholder: '手填仓库' },
+      { prop: 'locationName', label: '仓位', width: 120, placeholder: '手填仓位' },
       { prop: 'auxAttr', label: '辅助属性', minWidth: 180 }
     ]
   }

@@ -125,6 +125,13 @@
                 <el-tag :type="orderStatusType(r.status)" size="small">{{ text(r.status) }}</el-tag>
               </template>
             </el-table-column>
+            <el-table-column label="入库状态" width="105">
+              <template #default="{ row: r }">
+                <el-tag :type="inboundStatusType(r.inboundStatus)" size="small">
+                  {{ text(r.inboundStatus) }}
+                </el-tag>
+              </template>
+            </el-table-column>
             <el-table-column label="开工日" min-width="110">
               <template #default="{ row: r }">{{ text(r.startDate) }}</template>
             </el-table-column>
@@ -316,6 +323,8 @@
   }
   const orderStatusType = (s) =>
     ({ 待生产: 'info', 进行中: 'primary', 已完成: 'success', 已关闭: 'danger' })[s] || 'info'
+  const inboundStatusType = (s) =>
+    ({ 未入库: 'info', 部分入库: 'warning', 完全入库: 'success' })[s] || 'info'
   const blockReasonText = computed(() => {
     const reasons = detailProgress.value?.blockReasons || []
     return reasons.length ? reasons.join('；') : '—'
@@ -412,7 +421,8 @@
       type: 'select',
       options: toOptions(STATUSES),
       default: '待下达',
-      span: 12
+      span: 12,
+      tip: '状态按工单执行情况自动维护：计划下的工单全部「已完成 + 完全入库」时自动变「已完成」；入库被弃审会自动退回「已下达」。只有「已取消」是人工终态'
     },
     { prop: 'remark', label: '备注', type: 'textarea' }
   ]
@@ -431,7 +441,8 @@
       type: 'select',
       options: toOptions(STATUSES),
       default: '待下达',
-      span: 12
+      span: 12,
+      tip: '状态按工单执行情况自动维护：计划下的工单全部「已完成 + 完全入库」时自动变「已完成」；入库被弃审会自动退回「已下达」。只有「已取消」是人工终态'
     },
     { prop: 'remark', label: '备注', type: 'textarea' }
   ]

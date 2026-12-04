@@ -45,13 +45,18 @@ export const WAREHOUSE_TYPES = ['原料仓', '成品仓', '半成品仓', '辅�
 
 export const LOCATION_TYPES = ['罐区', '货架', '堆场']
 
-// 化工设备类型
+// 设备分类的内置兜底值。实际下拉以「字典管理 → 设备分类(device_class)」为准
+// （见 composables/useDeviceClasses.js），字典接口不可用时才退回这里。
 export const DEVICE_CLASSES = [
   '反应釜', '精馏塔', '储罐', '换热器', '泵', '压缩机', '冷凝器', '过滤器', '包装机', '其他'
 ]
 
 // 单据状态
 export const DOC_STATES = ['待审核', '已审核', '已作废']
+
+// 生产工单入库状态（与后端 model.MfgInboundNone/Partial/All 一致）。
+// 由生产入库单审核/弃审自动回算，不在页面上手工维护。
+export const MFG_INBOUND_STATES = ['未入库', '部分入库', '完全入库']
 
 // 采购入库单据类型
 export const PUR_INBOUND_TYPES = ['标准采购入库', '委外入库', '其他入库']

@@ -47,9 +47,10 @@
             <el-table-column prop="vendor" label="厂商" width="130" show-overflow-tooltip />
             <el-table-column prop="model" label="型号" width="120" show-overflow-tooltip />
             <el-table-column prop="location" label="安装位置" min-width="140" show-overflow-tooltip />
-            <el-table-column label="操作" width="130" fixed="right">
+            <el-table-column v-if="canView || canSwitch" label="操作" :width="actionWidth" fixed="right">
               <template #default="{ row }">
-                <el-button link type="primary" @click="openSwitch(row)">切换状态</el-button>
+                <el-button v-if="canView" link type="primary" @click="openDetail(row)">查看</el-button>
+                <el-button v-if="canSwitch" link type="primary" @click="openSwitch(row)">切换状态</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -134,6 +135,45 @@
         <el-button type="primary" :loading="submitting" @click="submitSwitch">确定</el-button>
       </template>
     </el-dialog>
+
+    <!-- 查看详情：只读展示设备台账字段；不含任何保存/切换操作 -->
+    <el-dialog
+      v-model="detailVisible"
+      :title="`设备详情 — ${detailRow.code || ''} ${detailRow.name || ''}`"
+      width="860px"
+      top="6vh"
+    >
+      <el-descriptions v-if="detailRow.ID" :column="2" border>
+        <el-descriptions-item label="设备编号">{{ text(detailRow.code) }}</el-descriptions-item>
+        <el-descriptions-item label="设备名称">{{ text(detailRow.name) }}</el-descriptions-item>
+        <el-descriptions-item label="类型">{{ text(detailRow.deviceType) }}</el-descriptions-item>
+        <el-descriptions-item label="当前状态">
+          <el-tag :type="statusType(detailRow.status)" size="small">{{ detailRow.status || '未设置' }}</el-tag>
+        </el-descriptions-item>
+        <el-descriptions-item label="所属部门">{{ deptMap[detailRow.deptId] || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="所属区域">{{ areaMap[detailRow.areaId] || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="厂商">{{ text(detailRow.vendor) }}</el-descriptions-item>
+        <el-descriptions-item label="型号">{{ text(detailRow.model) }}</el-descriptions-item>
+        <el-descriptions-item label="出厂/资产编号">{{ text(detailRow.serialNo) }}</el-descriptions-item>
+        <el-descriptions-item label="投运日期">{{ text(detailRow.commissionDate) }}</el-descriptions-item>
+        <el-descriptions-item label="安装位置">{{ text(detailRow.location) }}</el-descriptions-item>
+        <el-descriptions-item label="默认维保周期">
+          {{ detailRow.maintainCycle ? `${detailRow.maintainCycle} 天` : '—' }}
+        </el-descriptions-item>
+        <el-descriptions-item label="能耗类型">{{ text(detailRow.energyType) }}</el-descriptions-item>
+        <el-descriptions-item label="额定功率">
+          {{ detailRow.ratedPower ? `${detailRow.ratedPower} kW` : '—' }}
+        </el-descriptions-item>
+        <el-descriptions-item label="负载系数">{{ text(detailRow.loadFactor) }}</el-descriptions-item>
+        <el-descriptions-item label="日运行小时">
+          {{ detailRow.dutyHours ? `${detailRow.dutyHours} h` : '—' }}
+        </el-descriptions-item>
+        <el-descriptions-item label="备注" :span="2">{{ text(detailRow.remark) }}</el-descriptions-item>
+      </el-descriptions>
+      <template #footer>
+        <el-button @click="detailVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -141,12 +181,21 @@
   import { computed, onMounted, reactive, ref } from 'vue'
   import { ElMessage } from 'element-plus'
   import service from '@/utils/request'
-  import { makeCrudApi } from '@/plugin/energy/api/crud'
+  import { departmentApi, makeCrudApi } from '@/plugin/energy/api/crud'
   import { DEVICE_TYPES } from '@/plugin/energy/constants'
+  import { useBtnAuth } from '@/utils/btnAuth'
 
   defineOptions({ name: 'DevStatus' })
 
   const STATUSES = ['运行', '待机', '故障', '维保', '停用']
+
+  // 按钮权限：后端按角色把该菜单已授权的按钮挂到路由 meta.btns 上
+  // （形如 { view: 1000, switchStatus: 1000 }）。角色管理里取消【切换状态】
+  // 或接口权限后，这里读不到 switchStatus，按钮不再渲染，避免点开表单再报权限不足。
+  const btnAuth = useBtnAuth()
+  const canView = computed(() => !!btnAuth?.view)
+  const canSwitch = computed(() => !!btnAuth?.switchStatus)
+  const actionWidth = computed(() => (canView.value && canSwitch.value ? 176 : 116))
 
   const tab = ref('status')
   const loading = ref(false)
@@ -170,10 +219,38 @@
   const logPageSize = ref(10)
   const logDeviceId = ref('')
 
+  // 查看详情里的部门/区域名称映射，避免详情只显示数字 ID
+  const deptTree = ref([])
+  const areaOptions = ref([])
+
   const dialogVisible = ref(false)
   const submitting = ref(false)
   const current = ref({})
   const form = reactive({ status: '', remark: '' })
+
+  const detailVisible = ref(false)
+  const detailRow = ref({})
+
+  const text = (v) => (v === null || v === undefined || v === '' ? '—' : v)
+
+  const deptMap = computed(() => {
+    const map = {}
+    const walk = (nodes) =>
+      (nodes || []).forEach((n) => {
+        map[n.ID] = n.name
+        walk(n.children)
+      })
+    walk(deptTree.value)
+    return map
+  })
+
+  const areaMap = computed(() => {
+    const map = {}
+    areaOptions.value.forEach((a) => {
+      map[a.ID] = a.name
+    })
+    return map
+  })
 
   // 内置标准类型 + 台账里已有的自定义类型，避免旧台账的自定义类型无法筛选
   const typeOptions = computed(() => {
@@ -213,6 +290,25 @@
   const loadAllDevices = async () => {
     const res = await makeCrudApi('device').all()
     if (res.code === 0) allDevices.value = res.data.list || []
+  }
+
+  // 详情里的部门/区域名称映射。接口失败不影响主列表，详情退化为「—」。
+  const loadDeptTree = async () => {
+    try {
+      const res = await departmentApi.tree()
+      if (res.code === 0) deptTree.value = res.data.list || []
+    } catch (e) {
+      deptTree.value = []
+    }
+  }
+
+  const loadAreas = async () => {
+    try {
+      const res = await makeCrudApi('area').all()
+      if (res.code === 0) areaOptions.value = res.data.list || []
+    } catch (e) {
+      areaOptions.value = []
+    }
   }
 
   const loadLogs = async () => {
@@ -264,7 +360,16 @@
     loadLogs()
   }
 
+  const openDetail = (row) => {
+    detailRow.value = row
+    detailVisible.value = true
+  }
+
   const openSwitch = (row) => {
+    if (!canSwitch.value) {
+      ElMessage.warning('当前角色没有切换设备状态的权限')
+      return
+    }
     current.value = row
     form.status = STATUSES.find((s) => s !== row.status) || STATUSES[0]
     form.remark = ''
@@ -297,6 +402,6 @@
   }
 
   onMounted(async () => {
-    await Promise.all([loadDevices(), loadAllDevices(), loadLogs()])
+    await Promise.all([loadDevices(), loadAllDevices(), loadLogs(), loadDeptTree(), loadAreas()])
   })
 </script>

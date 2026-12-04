@@ -14,9 +14,20 @@
           <span class="hd-sub">{{ data.month }} · 更新于 {{ data.updatedAt }}</span>
         </div>
         <div class="hd-right">
+          <el-date-picker
+            v-model="month"
+            class="month-picker"
+            popper-class="month-picker-popper"
+            type="month"
+            value-format="YYYY-MM"
+            format="YYYY-MM"
+            size="small"
+            placeholder="数据月份"
+            @change="onMonthChange"
+          />
           <span class="clock">{{ clock }}</span>
           <span class="alarm-badge" :class="{ on: pending > 0 }">
-            待处理报警 {{ pending }}
+            待处理提醒 {{ pending }}
           </span>
           <el-button link class="hd-btn" @click="toggleFull">{{ isFull ? '退出全屏' : '全屏' }}</el-button>
           <el-button link class="hd-btn" @click="exit">返回</el-button>
@@ -67,7 +78,7 @@
         <!-- 中列 -->
         <section class="col">
           <div class="panel hero" style="height: 208px">
-            <div class="hero-label">本月综合能耗</div>
+            <div class="hero-label">{{ data.month ? data.month + ' 综合能耗' : '综合能耗' }}</div>
             <div class="hero-value">
               {{ fmt(ov.totalTce, 2) }}<i>tce</i>
             </div>
@@ -103,8 +114,8 @@
           </div>
 
           <div class="panel" style="height: 330px">
-            <div class="p-title">报警动态</div>
-            <div v-if="!recent.length" class="empty">暂无报警</div>
+            <div class="p-title">提醒动态</div>
+            <div v-if="!recent.length" class="empty">暂无提醒</div>
             <ul class="alarm-list">
               <li
                 v-for="(a, i) in recent"
@@ -136,6 +147,8 @@
   const router = useRouter()
 
   const data = ref({ overview: {}, trend: [], top: [], pv: {}, alarms: {}, targets: [] })
+  const month = ref('') // YYYY-MM；空表示由后端取最近有数据的月份
+  const monthTouched = ref(false)
   const clock = ref('')
   const scale = ref(1)
   const isFull = ref(false)
@@ -283,10 +296,22 @@
     clock.value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
   }
 
+  const onMonthChange = (v) => {
+    monthTouched.value = !!v
+    month.value = v || ''
+    load()
+  }
+
   const load = async () => {
     try {
-      const res = await service({ url: '/energy/dashboard/kpi', method: 'get' })
-      if (res.code === 0) data.value = res.data
+      // 没有手动选月份时带 latest=1，由后端返回最近有数据的月份，
+      // 避免月初当月还没录数据时整块大屏全空；首页工作台不受此影响。
+      const params = monthTouched.value && month.value ? { month: month.value } : { latest: 1 }
+      const res = await service({ url: '/energy/dashboard/kpi', method: 'get', params })
+      if (res.code === 0) {
+        data.value = res.data
+        if (!monthTouched.value) month.value = res.data.month || ''
+      }
     } catch (e) {
       // 大屏无人值守，单次失败不弹窗，等下一轮刷新
     }
@@ -364,7 +389,8 @@
   .hd {
     height: 64px;
     flex: 0 0 64px;
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
     padding: 0 28px;
     background: linear-gradient(180deg, rgba(11, 30, 58, 0.95), rgba(6, 13, 28, 0));
@@ -372,17 +398,43 @@
   }
   .hd-left,
   .hd-right {
-    flex: 0 0 460px;
     display: flex;
     align-items: center;
     gap: 16px;
+    min-width: 0;
+  }
+  .hd-left {
+    justify-self: start;
   }
   .hd-right {
-    justify-content: flex-end;
+    justify-self: end;
   }
   .hd-center {
-    flex: 1;
     text-align: center;
+  }
+  :global(.month-picker) {
+    width: 118px;
+  }
+  :global(.month-picker .el-input__wrapper) {
+    background: rgba(11, 30, 58, 0.9);
+    box-shadow: 0 0 0 1px rgba(33, 212, 253, 0.25) inset;
+  }
+  :global(.month-picker .el-input__inner) {
+    color: #9cc4e8;
+  }
+  :global(.month-picker .el-input__prefix) {
+    color: #7fa8cf;
+  }
+  /* 大屏遮罩 z-index 是 2500，Element Plus 弹层默认在它下面；
+     不抬高层级的话月份面板会被整块大屏盖住，看得见输入框却选不了月份。 */
+  :global(.month-picker-popper) {
+    z-index: 3000 !important;
+    --el-bg-color-overlay: #0b1e3a;
+    --el-text-color-regular: #cfe3ff;
+    --el-text-color-primary: #eaf6ff;
+    --el-border-color-light: rgba(33, 212, 253, 0.18);
+    --el-fill-color-light: rgba(33, 212, 253, 0.12);
+    --el-color-primary: #21d4fd;
   }
   .hd-center h1 {
     margin: 0;
@@ -610,7 +662,7 @@
     color: #21d4fd;
   }
 
-  /* ---- 报警列表 ---- */
+  /* ---- 提醒列表 ---- */
   .alarm-list {
     list-style: none;
     margin: 0;

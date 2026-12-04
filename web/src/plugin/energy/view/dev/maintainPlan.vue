@@ -97,19 +97,22 @@
 </template>
 
 <script setup>
-  import { ref } from 'vue'
+  import { computed, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import { ElMessage } from 'element-plus'
   import MasterCrud from '@/plugin/energy/components/masterCrud/index.vue'
   import { makeCrudApi } from '@/plugin/energy/api/crud'
   import service from '@/utils/request'
   import { toOptions } from '@/plugin/energy/constants'
+  import { useDeviceTypes } from '@/plugin/energy/composables/useDeviceTypes'
 
   defineOptions({ name: 'DevMaintainPlan' })
 
   const router = useRouter()
   const crudRef = ref(null)
   const STATUSES = ['待执行', '已执行', '已跳过']
+  // 设备类型取字典表 device_type，和设备台账同一份来源
+  const { deviceTypeOptions } = useDeviceTypes()
 
   const planItems = ref([])
   const checkPickerVisible = ref(false)
@@ -229,7 +232,7 @@
     })
   }
 
-  const config = {
+  const config = computed(() => ({
     title: '维保计划',
     api: makeCrudApi('devMaintainPlan'),
     actionWidth: 250,
@@ -237,9 +240,10 @@
     detailWidth: '900px',
     columns: [
       { prop: 'code', label: '计划号', width: 130 },
-      { prop: 'name', label: '计划名称', minWidth: 160 },
-      { prop: 'deviceId', label: '设备', type: 'device', width: 150 },
-      { prop: 'deptId', label: '车间', type: 'dept', width: 130 },
+      { prop: 'name', label: '计划名称', minWidth: 150 },
+      { prop: 'deviceId', label: '设备', type: 'device', width: 140 },
+      { prop: 'deviceType', label: '设备类型', type: 'deviceType', width: 100 },
+      { prop: 'deptId', label: '车间', type: 'dept', width: 120 },
       { prop: 'cycleDays', label: '周期(天)', width: 100, align: 'right' },
       { prop: 'lastDate', label: '上次执行', width: 110 },
       { prop: 'nextDate', label: '下次到期', width: 110 },
@@ -250,6 +254,7 @@
     searchFields: [
       { prop: 'keyword', label: '关键字', placeholder: '计划号 / 名称' },
       { prop: 'deviceId', label: '设备', type: 'device' },
+      { prop: 'deviceType', label: '设备类型', type: 'select', options: deviceTypeOptions.value },
       { prop: 'deptId', label: '车间', type: 'dept' },
       { prop: 'status', label: '状态', type: 'select', options: toOptions(STATUSES) }
     ],
@@ -288,7 +293,7 @@
       })
       if (saveRes.code !== 0) throw new Error(saveRes.msg || '检查项明细保存失败')
     }
-  }
+  }))
 </script>
 
 <style scoped>

@@ -113,8 +113,11 @@
                 />
               </template>
             </el-table-column>
-            <el-table-column label="单位 / 规格" width="140">
-              <template #default="{ row }">{{ itemHint(row.itemId) }}</template>
+            <el-table-column label="单位" width="80" align="center">
+              <template #default="{ row }">{{ itemUnit(row.itemId) }}</template>
+            </el-table-column>
+            <el-table-column label="标准范围" width="130" align="center">
+              <template #default="{ row }">{{ itemRange(row.itemId) }}</template>
             </el-table-column>
             <el-table-column label="判定" width="90">
               <template #default="{ row }">
@@ -147,6 +150,49 @@
         >
           COA
         </el-button>
+      </template>
+
+      <!-- 查看详情：只读的检验结果 + 来料检验的物料行，不出现录入/删除等写操作 -->
+      <template #detailExtra="{ row }">
+        <div :ref="(el) => onViewDetailRef(el, row)" v-loading="viewDetailLoading" class="qa-view">
+          <div class="qa-view-title">检验结果</div>
+          <el-table :data="viewDetails" border size="small" max-height="320" empty-text="该检验单还没有检验结果">
+            <el-table-column label="检验项" min-width="190">
+              <template #default="{ row: r }">{{ itemLabel(r.itemId) }}</template>
+            </el-table-column>
+            <el-table-column label="实测值" width="130" align="right">
+              <template #default="{ row: r }">{{ viewText(r.measuredText || r.measured) }}</template>
+            </el-table-column>
+            <el-table-column label="判定" width="100">
+              <template #default="{ row: r }">
+                <el-tag :type="r.judge === '合格' ? 'success' : 'danger'" size="small">
+                  {{ viewText(r.judge) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="备注" min-width="180">
+              <template #default="{ row: r }">{{ viewText(r.remark) }}</template>
+            </el-table-column>
+          </el-table>
+
+          <template v-if="lockedStage === '来料'">
+            <div class="qa-view-title">物料检验列表</div>
+            <el-table :data="viewMatRows" border size="small" max-height="260" empty-text="该检验单还没有物料检验行">
+              <el-table-column prop="code" label="原料编号" width="120" />
+              <el-table-column prop="name" label="名称" min-width="140" />
+              <el-table-column prop="category" label="分类" width="90" />
+              <el-table-column prop="spec" label="规格" min-width="120" />
+              <el-table-column prop="unit" label="单位" width="80" />
+              <el-table-column prop="batchNo" label="批号" width="150" />
+              <el-table-column label="送检数量" width="110" align="right">
+                <template #default="{ row: r }">{{ viewText(r.inspectQty) }}</template>
+              </el-table-column>
+              <el-table-column label="合格数量" width="110" align="right">
+                <template #default="{ row: r }">{{ viewText(r.qualifiedQty) }}</template>
+              </el-table-column>
+            </el-table>
+          </template>
+        </div>
       </template>
     </master-crud>
 
@@ -365,6 +411,8 @@
     title: '检验单',
     api: makeCrudApi('qaInspection'),
     actionWidth: 220,
+    // 查看详情里还会展示检验结果/来料物料行，弹框放宽
+    detailWidth: '900px',
     columns: [
       { prop: 'code', label: '检验单号', width: 140 },
       { prop: 'stage', label: '阶段', width: 80, tagMap: { 来料: 'warning', 过程: 'info', 成品: 'primary' } },
@@ -650,11 +698,14 @@
     return items.value.filter((it) => !it.stage || it.stage === props.lockedStage)
   })
   const rowIsText = (row) => itemOf(row.itemId)?.itemType === '外观'
-  const itemHint = (id) => {
+  // 单位与标准范围（规格上下限）分两列，数据都取自检验项主数据，只是展示拆开。
+  // 外观类检验项没有上下限，标准范围写「目检」（实测值录文字描述）。
+  const itemUnit = (id) => itemOf(id)?.unit || '—'
+  const itemRange = (id) => {
     const it = itemOf(id)
     if (!it) return '—'
     const hasLimit = it.hasLimit === undefined || it.hasLimit === null ? true : !!it.hasLimit
-    return [it.unit, hasLimit ? `${it.lowerLimit}~${it.upperLimit}` : '目检'].filter(Boolean).join(' / ') || '—'
+    return hasLimit ? `${it.lowerLimit} ~ ${it.upperLimit}` : '目检'
   }
   const addItemRow = () => editRows.value.push(blankRow())
   // 实时判定：数值项按规格上下限，外观项填了描述即视为已检
@@ -787,6 +838,51 @@
     if (res.code === 0) items.value = res.data.list || []
   }
 
+  // ---- 查看详情（只读，与编辑用的 details/form 状态完全隔离） ----
+  const viewDetailLoading = ref(false)
+  const viewDetails = ref([])
+  const viewMatRows = ref([])
+  let viewLoadedId = 0
+
+  const viewText = (v) => (v === null || v === undefined || v === '' ? '—' : v)
+
+  const loadViewDetails = async (row) => {
+    if (!row?.ID) return
+    viewDetailLoading.value = true
+    viewDetails.value = []
+    viewMatRows.value = []
+    try {
+      const [detailRes, lineRes] = await Promise.all([
+        service({
+          url: '/energy/qaInspectionDetail/list',
+          method: 'get',
+          params: { inspectionId: row.ID }
+        }),
+        props.lockedStage === '来料'
+          ? service({
+              url: '/energy/qaInspectionLine/list',
+              method: 'get',
+              params: { inspectionId: row.ID }
+            })
+          : Promise.resolve({ code: 0, data: { list: [] } })
+      ])
+      if (detailRes.code === 0) viewDetails.value = detailRes.data.list || []
+      if (lineRes.code === 0) viewMatRows.value = lineRes.data.list || []
+    } finally {
+      viewDetailLoading.value = false
+    }
+  }
+
+  // 共享组件的详情弹窗没有对外事件，用函数 ref 在内容挂载/切换记录时加载；
+  // 用已加载记录 ID 挡住同一行重复渲染造成的重复请求。
+  const onViewDetailRef = (el, row) => {
+    if (!el) return
+    const id = row?.ID
+    if (!id || viewLoadedId === id) return
+    viewLoadedId = id
+    loadViewDetails(row)
+  }
+
   const loadDetails = async () => {
     detailLoading.value = true
     try {
@@ -917,6 +1013,9 @@
   .coa-table th, .coa-table td { border: 1px solid #666; padding: 5px 8px; text-align: left; }
   .coa-table th { background: #f2f2f2; font-weight: 600; white-space: nowrap; }
   .coa-foot { display: flex; justify-content: space-between; margin-top: 18px; font-size: 13px; }
+  /* 查看弹窗里的只读检验结果/物料行 */
+  .qa-view { margin-top: 14px; }
+  .qa-view-title { margin: 14px 0 8px; font-weight: 600; font-size: 14px; }
   /* 检验单弹框下方的检验项明细 */
   .qa-lines { margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--el-border-color); }
   .qa-lines-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }

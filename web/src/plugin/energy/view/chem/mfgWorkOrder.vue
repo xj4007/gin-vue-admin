@@ -61,6 +61,8 @@
             <el-descriptions-item label="不良数">{{ num(row.badQty) }}</el-descriptions-item>
             <el-descriptions-item label="收率">{{ rateText(row.yieldRate) }}</el-descriptions-item>
             <el-descriptions-item label="领料状态">{{ text(row.feedStatus) }}</el-descriptions-item>
+            <el-descriptions-item label="入库状态">{{ text(row.inboundStatus) }}</el-descriptions-item>
+            <el-descriptions-item label="计划号">{{ text(row.planCode) }}</el-descriptions-item>
           </el-descriptions>
 
           <div class="detail-related-title">关联单据</div>
@@ -184,7 +186,7 @@
   import MasterCrud from '@/plugin/energy/components/masterCrud/index.vue'
   import { makeCrudApi } from '@/plugin/energy/api/crud'
   import { loadOption } from '@/plugin/energy/components/options'
-  import { toOptions } from '@/plugin/energy/constants'
+  import { MFG_INBOUND_STATES, toOptions } from '@/plugin/energy/constants'
 
   defineOptions({ name: 'ChemMfgWorkOrder' })
 
@@ -194,6 +196,9 @@
 
   const STATUSES = ['待生产', '进行中', '已完成', '已关闭']
   const FEED_STATES = ['未领料', '部分领料', '已领料']
+  // 入库状态由后端按已审核生产入库量自动回算，前端只用于筛选/展示
+  const INBOUND_STATES = MFG_INBOUND_STATES
+  const INBOUND_TAG_MAP = { 未入库: 'info', 部分入库: 'warning', 完全入库: 'success' }
 
   // ---- 查看详情：生产进度 + 关联单据只读汇总 ----
   const detailLoading = ref(false)
@@ -292,6 +297,9 @@
     detailWidth: '1000px',
     columns: [
       { prop: 'code', label: '工单号', width: 165 },
+      // 计划号：由 PlanID 关联生产计划自动回填（下达和手工建单都会写），
+      // 计划改号/历史数据由后端启动时回填，不依赖前端再查一次计划表。
+      { prop: 'planCode', label: '计划号', width: 150 },
       { prop: 'batchNo', label: '生产批号', width: 165 },
       { prop: 'productId', label: '物料', type: 'remote', source: 'mdmMaterial', minWidth: 200 },
       { prop: 'planQty', label: '计划产量', width: 105, align: 'right' },
@@ -311,6 +319,7 @@
         }
       },
       { prop: 'feedStatus', label: '领料状态', width: 105, tagMap: { 未领料: 'danger', 部分领料: 'warning', 已领料: 'success' } },
+      { prop: 'inboundStatus', label: '入库状态', width: 105, tagMap: INBOUND_TAG_MAP },
       { prop: 'team', label: '班组', width: 130 },
       { prop: 'deptId', label: '生产车间', type: 'dept', width: 130 },
       { prop: 'deviceId', label: '主设备', type: 'device', width: 130 },
@@ -324,14 +333,24 @@
       }
     ],
     searchFields: [
-      { prop: 'keyword', label: '关键字', placeholder: '工单号 / 批号' },
+      { prop: 'keyword', label: '关键字', placeholder: '工单号 / 计划号 / 批号 / 班组' },
+      { prop: 'planId', label: '计划号', type: 'remote', source: 'mfgPlan' },
       { prop: 'status', label: '业务状态', type: 'select', options: toOptions(STATUSES) },
       { prop: 'feedStatus', label: '领料状态', type: 'select', options: toOptions(FEED_STATES) },
+      { prop: 'inboundStatus', label: '入库状态', type: 'select', options: toOptions(INBOUND_STATES) },
       { prop: 'batchNo', label: '批号', placeholder: '精确匹配' },
       { prop: 'dateRange', label: '开工日', type: 'daterange' }
     ],
     fields: [
       { prop: 'code', label: '单据编号', required: true, span: 12, placeholder: '如 GD-202611-01' },
+      {
+        prop: 'planId',
+        label: '计划号',
+        type: 'remote',
+        source: 'mfgPlan',
+        span: 12,
+        tip: '从生产计划里选，工单上的计划号会按计划主数据自动带出；留空为独立工单，不参与计划完成判定'
+      },
       {
         prop: 'batchNo',
         label: '生产批号',
@@ -370,7 +389,14 @@
         options: toOptions(STATUSES),
         default: '待生产',
         span: 12,
-        tip: '新建默认「待生产」，点【启动】后变「进行中」，报工满计划量自动变「已完成」'
+        tip: '新建默认「待生产」，点【启动】后变「进行中」；报工满计划量且有入库后自动变「已完成」'
+      },
+      {
+        prop: 'inboundStatus',
+        label: '入库状态',
+        span: 12,
+        disabled: true,
+        tip: '按生产入库单的审核/弃审自动回算：未入库 / 部分入库 / 完全入库，不能手工修改'
       },
       {
         prop: 'yieldRate',

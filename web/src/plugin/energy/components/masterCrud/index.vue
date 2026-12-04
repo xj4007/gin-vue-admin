@@ -102,6 +102,8 @@
             <span v-else-if="col.type === 'dept'">{{ deptMap[row[col.prop]] || '—' }}</span>
             <span v-else-if="col.type === 'area'">{{ areaMap[row[col.prop]] || '—' }}</span>
             <span v-else-if="col.type === 'device'">{{ deviceMap[row[col.prop]] || '—' }}</span>
+            <!-- 设备类型不在业务表里，按 deviceId 从设备台账反查 -->
+            <span v-else-if="col.type === 'deviceType'">{{ deviceTypeMap[row.deviceId] || '—' }}</span>
             <span v-else-if="col.type === 'remote'">{{ remoteLabel(col.source, row[col.prop]) || '—' }}</span>
             <span v-else>{{ display(row, col.prop) }}</span>
           </template>
@@ -379,6 +381,11 @@
   })
   const areaMap = computed(() => toMap(areaOptions.value))
   const deviceMap = computed(() => toMap(deviceOptions.value))
+  // 设备类型是设备台账的字段：列表列写 { type: 'deviceType' } 即可按 deviceId 显示，
+  // 业务表不用再冗余存一份（设备台账改了类型，列表立刻跟着变）。
+  const deviceTypeMap = computed(() =>
+    deviceOptions.value.reduce((m, r) => ({ ...m, [r.ID]: r.deviceType }), {})
+  )
 
   // 表单里的 remote 下拉：选项来自 SOURCES 定义的接口
   const remoteFormOptions = (source) => remoteOptions.value[source] || []
@@ -390,7 +397,7 @@
 
   const dialogTitle = computed(() => (currentId.value ? `编辑${props.config.title}` : `新增${props.config.title}`))
 
-  // 表单字段或列表列里只要出现 dept/area/device 就自动加载对应选项，页面不用管
+  // 表单字段或列表列里只要出现 dept/area/device/deviceType 就自动加载对应选项，页面不用管
   const fieldsOf = (type) =>
     (props.config.fields || []).some((f) => f.type === type) ||
     searchFields.value.some((f) => f.type === type) ||
@@ -405,7 +412,8 @@
       const res = await makeCrudApi('area').all()
       if (res.code === 0) areaOptions.value = res.data.list || []
     }
-    if (fieldsOf('device')) {
+    // 设备类型列也依赖设备台账（要拿设备 ID 反查类型）
+    if (fieldsOf('device') || fieldsOf('deviceType')) {
       const res = await makeCrudApi('device').all()
       if (res.code === 0) deviceOptions.value = res.data.list || []
     }
@@ -522,6 +530,7 @@
     if (def.type === 'dept') return deptMap.value[v] || '—'
     if (def.type === 'area') return areaMap.value[v] || '—'
     if (def.type === 'device') return deviceMap.value[v] || '—'
+    if (def.type === 'deviceType') return deviceTypeMap.value[row.deviceId] || '—'
     if (def.type === 'remote') return remoteLabelOf(def, v) || '—'
     if (def.type === 'switch') return v ? '是' : '否'
     if (def.type === 'select') return optionText(def, v) || display(row, def.prop)
@@ -633,6 +642,20 @@
     dialogVisible.value = true
   }
 
+  // 后端这些字段是 Go uint（部门/区域/设备/远程源 ID）：表单没选时是空字符串，
+  // 直接提交会报 "json: cannot unmarshal string into Go struct field Device.deptId of type uint"。
+  // 统一在提交前把空的数值 ID 归一成 0，后端按「未选择」处理。
+  const isNumericIdField = (f) =>
+    f.type === 'dept' || f.type === 'area' || f.type === 'device' || (f.type === 'remote' && !f.valueProp)
+
+  const normalizePayload = (payload) => {
+    (props.config.fields || []).forEach((f) => {
+      if (!isNumericIdField(f)) return
+      const v = payload[f.prop]
+      if (v === '' || v === null || v === undefined) payload[f.prop] = 0
+    })
+    return payload
+  }
   const submit = async () => {
     if (!formRef.value) return
     await formRef.value.validate(async (valid) => {
@@ -649,7 +672,7 @@
       }
       submitting.value = true
       try {
-        const payload = { ...form }
+        const payload = normalizePayload({ ...form })
         const res = currentId.value
           ? await crud.value.update({ ...payload, ID: currentId.value })
           : await crud.value.create(payload)

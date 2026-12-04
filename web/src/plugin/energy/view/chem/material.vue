@@ -146,6 +146,20 @@
 
   const newChild = reactive({ childId: 0, qty: 0, remark: '' })
 
+  // 化验指标（纯度/pH/水分）在库里是 decimal 列，历史数据未填时按 0 存。
+  // 业务上 0 就代表“没化验”，列表和详情统一显示占位符，不再露出 0。
+  const QUALITY_PROPS = ['purity', 'ph', 'moisture']
+  const qualityText = (row, prop) => {
+    const v = row[prop]
+    if (v === null || v === undefined || v === '' || Number(v) === 0) return '—'
+    return v
+  }
+  const blankQualityFields = (form) => {
+    QUALITY_PROPS.forEach((prop) => {
+      if (form[prop] === 0) form[prop] = null
+    })
+  }
+
   const drawerTitle = computed(
     () => `父子物料 — ${current.value?.code || ''} ${current.value?.name || ''}`
   )
@@ -176,10 +190,27 @@
       { prop: 'category', label: '类别', width: 90 },
       { prop: 'spec', label: '规格型号', minWidth: 150 },
       { prop: 'unit', label: '单位', width: 70 },
-      { prop: 'purity', label: '纯度%', width: 90, align: 'right' },
-      { prop: 'ph', label: 'pH', width: 80, align: 'right' },
-      { prop: 'moisture', label: '水分%', width: 90, align: 'right' },
-      { prop: 'safetyStock', label: '安全库存', width: 100, align: 'right' },
+      {
+        prop: 'purity',
+        label: '纯度%',
+        width: 90,
+        align: 'right',
+        formatter: (row) => qualityText(row, 'purity')
+      },
+      {
+        prop: 'ph',
+        label: 'pH',
+        width: 80,
+        align: 'right',
+        formatter: (row) => qualityText(row, 'ph')
+      },
+      {
+        prop: 'moisture',
+        label: '水分%',
+        width: 90,
+        align: 'right',
+        formatter: (row) => qualityText(row, 'moisture')
+      },
       { prop: 'auxAttr', label: '辅助属性', minWidth: 200 },
       { prop: 'status', label: '状态', width: 80 }
     ],
@@ -234,15 +265,20 @@
         span: 12,
         tip: '结构化指标，便于统计；和上面的自由文本二选一填即可'
       },
-      { prop: 'purity', label: '纯度(%)', type: 'number', span: 12 },
-      { prop: 'ph', label: 'pH值', type: 'number', span: 12 },
-      { prop: 'moisture', label: '水分(%)', type: 'number', span: 12 },
       {
-        prop: 'safetyStock',
-        label: '安全库存',
+        prop: 'purity',
+        label: '纯度(%)',
         type: 'number',
         span: 12,
-        tip: '低于这个数量会在库存汇总里标红'
+        default: null
+      },
+      { prop: 'ph', label: 'pH值', type: 'number', span: 12, default: null },
+      {
+        prop: 'moisture',
+        label: '水分(%)',
+        type: 'number',
+        span: 12,
+        default: null
       },
       {
         prop: 'shelfLifeDays',
@@ -254,6 +290,8 @@
       },
       { prop: 'remark', label: '备注', type: 'textarea' }
     ],
+    // 历史数据的「未填」是 0，编辑时回显成空，避免又看到 0
+    onFormOpen: (form) => blankQualityFields(form),
     onSaved: () => invalidateOptions('material')
   }
 

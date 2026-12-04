@@ -98,7 +98,7 @@
       </el-col>
     </el-row>
 
-    <!-- 生产进度 + 待处理报警 -->
+    <!-- 生产进度 + 待处理提醒 -->
     <el-row :gutter="14" style="margin-top: 14px">
       <el-col :span="14">
         <el-card shadow="never" class="panel">
@@ -136,13 +136,13 @@
       <el-col :span="10">
         <el-card shadow="never" class="panel">
           <template #header>
-            <span class="p-title">待处理报警</span>
+            <span class="p-title">待处理提醒</span>
             <el-tag v-if="pendingAlarm > 0" type="danger" size="small" class="p-more">{{ pendingAlarm }} 条</el-tag>
             <el-button v-else link type="success" class="p-more" @click="go('energyAlarmRecord')">全部正常</el-button>
           </template>
           <div v-if="!alarms.length" class="empty">
             <el-icon :size="28" color="#67c23a"><circle-check /></el-icon>
-            <p>当前没有待处理报警</p>
+            <p>当前没有待处理提醒</p>
           </div>
           <div v-for="a in alarms" :key="a.ID" class="alarm-row" @click="go('energyAlarmRecord')">
             <el-tag size="small" :type="levelTag(a.level)">{{ a.level || '一般' }}</el-tag>
@@ -259,7 +259,7 @@
     { name: 'devDashboard', label: '设备驾驶舱', icon: 'Monitor', color: '#e0642f' },
     { name: ['qaFinal', 'qaIncoming', 'qaInprocess', 'qaInspection'], label: '检验单', icon: 'Stamp', color: '#7a5cd6' },
     { name: 'qaSpc', label: 'SPC 分析', icon: 'DataAnalysis', color: '#7a5cd6' },
-    { name: 'energyUsage', label: '用量录入', icon: 'Odometer', color: '#2fa84f' },
+    { name: 'energyScreen', label: '能碳驾驶舱', icon: 'Monitor', color: '#2f6fd0' },
     { name: 'energyAnalysisEnergy', label: '能耗分析', icon: 'TrendCharts', color: '#2fa84f' },
     { name: 'energyReport', label: '报表中心', icon: 'Document', color: '#8a8f3d' },
     { name: 'biScreen', label: 'BI 驾驶舱', icon: 'DataBoard', color: '#2f6fd0' }

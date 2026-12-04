@@ -34,8 +34,9 @@
         <el-table-column prop="shortCode" label="部门代码" width="140" />
         <el-table-column prop="leaderName" label="负责人" width="120" />
         <el-table-column prop="sort" label="排序" width="80" align="center" />
-        <el-table-column label="操作" width="290" fixed="right">
+        <el-table-column label="操作" :width="canView ? 340 : 290" fixed="right">
           <template #default="{ row }">
+            <el-button v-if="canView" link type="primary" @click="openView(row)">查看</el-button>
             <el-button link type="primary" @click="openMembers(row)">成员</el-button>
             <el-button link type="primary" @click="openCreate(row.ID)">新增子部门</el-button>
             <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
@@ -124,6 +125,31 @@
         </el-table-column>
       </el-table>
     </el-dialog>
+
+    <!-- 查看部门：只读详情 + 成员列表，不出现新增/编辑/移除等写操作 -->
+    <el-dialog v-model="viewVisible" :title="`查看部门 — ${viewDept?.name || ''}`" width="760px">
+      <el-descriptions v-if="viewDept" :column="2" border size="small">
+        <el-descriptions-item label="部门编号">{{ viewDept.code || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="部门名称">{{ viewDept.name || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="部门代码">{{ viewDept.shortCode || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="上级部门">{{ parentName }}</el-descriptions-item>
+        <el-descriptions-item label="负责人">{{ viewDept.leaderName || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="排序">{{ viewDept.sort ?? '—' }}</el-descriptions-item>
+      </el-descriptions>
+
+      <div class="view-members-title">部门成员</div>
+      <el-table :data="viewMembers" border size="small" v-loading="viewLoading" empty-text="该部门还没有成员">
+        <el-table-column prop="nickName" label="姓名" width="120" />
+        <el-table-column prop="username" label="登录名" width="120" />
+        <el-table-column prop="position" label="职务" width="130" />
+        <el-table-column prop="phone" label="手机号" width="140" />
+        <el-table-column prop="email" label="邮箱" min-width="160" />
+      </el-table>
+
+      <template #footer>
+        <el-button @click="viewVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -132,11 +158,15 @@
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { departmentApi } from '@/plugin/energy/api/crud'
   import { getUserList } from '@/api/user'
+  import { useBtnAuth } from '@/utils/btnAuth'
 
   defineOptions({ name: 'EnergyDepartment' })
 
   const loading = ref(false)
   const submitting = ref(false)
+  // 查看按钮只受菜单按钮权限 view 控制；后端未给该菜单配 view 时不显示
+  const btnAuth = useBtnAuth()
+  const canView = computed(() => !!btnAuth?.view)
   const expandRowsByDefault = ref(true)
   const rowExpansionOverrides = ref(new Map())
   const dialogVisible = ref(false)
@@ -208,6 +238,23 @@
   }
 
   const parentOptions = computed(() => [{ ID: 0, name: '— 顶级部门 —', children: tree.value }])
+
+  // 部门树 id → name，用于详情里显示上级部门名称（列表行里只有 parentId）
+  const deptNameMap = computed(() => {
+    const map = {}
+    const walk = (nodes) => {
+      (nodes || []).forEach((n) => {
+        map[n.ID] = n.name
+        walk(n.children)
+      })
+    }
+    walk(tree.value)
+    return map
+  })
+  const parentName = computed(() => {
+    const pid = viewDept.value?.parentId || 0
+    return pid ? deptNameMap.value[pid] || `#${pid}` : '—'
+  })
 
   const loadTree = async () => {
     loading.value = true
@@ -283,6 +330,25 @@
   }
 
   // ---- 成员 ----
+  // ---- 查看（只读详情 + 成员） ----
+  const viewVisible = ref(false)
+  const viewLoading = ref(false)
+  const viewDept = ref(null)
+  const viewMembers = ref([])
+
+  const openView = async (row) => {
+    viewDept.value = row
+    viewMembers.value = []
+    viewVisible.value = true
+    viewLoading.value = true
+    try {
+      const res = await departmentApi.members({ ID: row.ID })
+      if (res.code === 0) viewMembers.value = res.data.list || []
+    } finally {
+      viewLoading.value = false
+    }
+  }
+
   const memberVisible = ref(false)
   const memberLoading = ref(false)
   const addingMember = ref(false)
@@ -358,3 +424,11 @@
 
   onMounted(loadTree)
 </script>
+
+<style scoped>
+  .view-members-title {
+    margin: 16px 0 8px;
+    font-weight: 600;
+    font-size: 14px;
+  }
+</style>

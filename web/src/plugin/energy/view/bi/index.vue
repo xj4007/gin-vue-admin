@@ -5,9 +5,20 @@
         <div class="hd-left"><span class="corp">{{ corp }}</span></div>
         <div class="hd-center">
           <h1>BI 数据驾驶舱</h1>
-          <span class="hd-sub">{{ range[0] }} ~ {{ range[1] }}</span>
+          <span class="hd-sub">{{ rangeLabel }}</span>
         </div>
         <div class="hd-right">
+          <el-date-picker
+            v-model="month"
+            class="month-picker"
+            popper-class="month-picker-popper"
+            type="month"
+            value-format="YYYY-MM"
+            format="YYYY-MM"
+            size="small"
+            placeholder="数据月份"
+            @change="onMonthChange"
+          />
           <span class="clock">{{ clock }}</span>
           <el-button link class="hd-btn" @click="load">刷新</el-button>
           <el-button link class="hd-btn" @click="toggleFull">{{ isFull ? '退出全屏' : '全屏' }}</el-button>
@@ -18,15 +29,18 @@
       <main class="grid">
         <!-- 生产统计 -->
         <section class="panel">
-          <div class="p-title">生产统计</div>
+          <div class="p-title">
+            生产统计
+            <span class="p-tip">平均收率 = 已完工批次合格产出 ÷ 投料总量；已完工批次 = 最后入库日在本月内的已完成工单</span>
+          </div>
           <div class="kpis">
             <div class="kpi"><span>工单总数</span><b>{{ prod.orderTotal || 0 }}</b></div>
             <div class="kpi"><span>计划达成率</span><b class="accent">{{ pct(prod.achieveRate) }}</b></div>
             <div class="kpi">
-              <span>平均收率</span>
+              <span title="按区间内已完工批次汇总：合格产出 ÷ 投料总量，不是各批次收率的简单平均">平均收率</span>
               <b :class="prod.avgYield > 0.7 ? 'good' : 'bad'">{{ pct(prod.avgYield) }}</b>
             </div>
-            <div class="kpi"><span>已完工批次</span><b>{{ prod.orderFinished || 0 }}</b></div>
+            <div class="kpi"><span title="最后一张已审核入库日期落在所选月份内的已完成工单数">已完工批次</span><b>{{ prod.orderFinished || 0 }}</b></div>
             <div class="kpi"><span>合格产出</span><b class="accent">{{ num(prod.outputQty) }}</b></div>
           </div>
           <e-chart :option="dailyOption" height="228px" />
@@ -68,12 +82,12 @@
 
         <!-- 能耗状态 -->
         <section class="panel">
-          <div class="p-title">能耗状态（本月）</div>
+          <div class="p-title">能耗状态（{{ month || '月度' }}）</div>
           <div class="kpis">
             <div class="kpi"><span>综合能耗</span><b class="accent">{{ fmt(kpi.overview?.totalTce, 2) }}<i>tce</i></b></div>
             <div class="kpi"><span>能源费用</span><b>{{ fmt(kpi.overview?.totalCost, 0) }}<i>元</i></b></div>
             <div class="kpi"><span>绿电占比</span><b>{{ pct(kpi.pv?.greenRatio) }}</b></div>
-            <div class="kpi"><span>待处理报警</span><b :class="kpi.alarms?.pending ? 'bad' : ''">{{ kpi.alarms?.pending || 0 }}</b></div>
+            <div class="kpi"><span>待处理提醒</span><b :class="kpi.alarms?.pending ? 'bad' : ''">{{ kpi.alarms?.pending || 0 }}</b></div>
           </div>
           <div class="split">
             <e-chart :option="energyPieOption" height="228px" />
@@ -113,8 +127,14 @@
 
   const pad = (n) => String(n).padStart(2, '0')
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-  const now = new Date()
-  const range = ref([ymd(new Date(now.getTime() - 29 * 86400000)), ymd(now)])
+  // 月度大屏：month 为空时由后端返回最近有数据的月份，避免月初当月未录入时全屏为空。
+  const month = ref('')
+  const monthRangeOf = (ym) => {
+    const [y, m] = ym.split('-').map(Number)
+    return [`${ym}-01`, ymd(new Date(y, m, 0))]
+  }
+  const range = computed(() => (month.value ? monthRangeOf(month.value) : ['', '']))
+  const rangeLabel = computed(() => (month.value ? `${range.value[0]} ~ ${range.value[1]}` : '加载中…'))
 
   const scaleStyle = computed(() => ({ width: `${W}px`, height: `${H}px`, transform: `scale(${scale.value})` }))
 
@@ -135,18 +155,48 @@
     clock.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
   }
 
-  const load = async () => {
+  const applyPanels = (p, q, d) => {
+    if (p.code === 0) prod.value = p.data
+    if (q.code === 0) qa.value = q.data
+    if (d.code === 0) dev.value = d.data
+  }
+
+  const loadPanels = async () => {
     const params = { startDate: range.value[0], endDate: range.value[1] }
+    const [p, q, d] = await Promise.all([
+      service({ url: '/energy/dashboard/production', method: 'get', params }),
+      service({ url: '/energy/qa/statistics', method: 'get', params }),
+      service({ url: '/energy/dashboard/device', method: 'get', params })
+    ])
+    applyPanels(p, q, d)
+  }
+
+  const onMonthChange = (v) => {
+    month.value = v || ''
+    load()
+  }
+
+  const load = async () => {
     try {
+      if (!month.value) {
+        // 首次进入或清空月份：先让后端选最近有数据的月份，再按该月拉生产/质量/设备面板。
+        const k = await service({ url: '/energy/dashboard/kpi', method: 'get', params: { latest: 1 } })
+        if (k.code !== 0) return
+        kpi.value = k.data
+        corp.value = k.data.enterpriseName || ''
+        month.value = k.data.month || ''
+        if (!month.value) return
+        await loadPanels()
+        return
+      }
+      const params = { startDate: range.value[0], endDate: range.value[1] }
       const [p, q, d, k] = await Promise.all([
         service({ url: '/energy/dashboard/production', method: 'get', params }),
         service({ url: '/energy/qa/statistics', method: 'get', params }),
         service({ url: '/energy/dashboard/device', method: 'get', params }),
-        service({ url: '/energy/dashboard/kpi', method: 'get' })
+        service({ url: '/energy/dashboard/kpi', method: 'get', params: { month: month.value } })
       ])
-      if (p.code === 0) prod.value = p.data
-      if (q.code === 0) qa.value = q.data
-      if (d.code === 0) dev.value = d.data
+      applyPanels(p, q, d)
       if (k.code === 0) {
         kpi.value = k.data
         corp.value = k.data.enterpriseName || ''
@@ -165,13 +215,13 @@
     return {
       backgroundColor: 'transparent',
       tooltip: { trigger: 'axis' },
-      legend: { data: ['合格产出'], textStyle: { color: '#7fa8cf', fontSize: 11 }, top: 0 },
+      legend: { data: ['日产出'], textStyle: { color: '#7fa8cf', fontSize: 11 }, top: 0 },
       grid: GRID,
       xAxis: { type: 'category', data: pts.map((p) => p.date.slice(5)), ...AXIS },
       yAxis: { type: 'value', ...AXIS, splitLine: SPLIT },
       series: [
         {
-          name: '合格产出',
+          name: '日产出',
           type: 'line',
           smooth: true,
           symbolSize: 5,
@@ -340,18 +390,19 @@
   .hd {
     height: 64px;
     flex: 0 0 64px;
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
     padding: 0 24px;
     border-bottom: 1px solid rgba(33, 212, 253, 0.18);
     background: linear-gradient(180deg, rgba(11, 30, 58, 0.95), rgba(6, 13, 28, 0));
   }
   .hd-left {
-    flex: 0 0 360px;
+    justify-self: start;
+    min-width: 0;
     overflow: hidden;
   }
   .hd-center {
-    flex: 1;
     text-align: center;
   }
   .hd-center h1 {
@@ -367,11 +418,34 @@
     color: #6f93b8;
   }
   .hd-right {
-    flex: 0 0 360px;
+    justify-self: end;
     display: flex;
     align-items: center;
-    justify-content: flex-end;
     gap: 10px;
+  }
+  :global(.month-picker) {
+    width: 118px;
+  }
+  :global(.month-picker .el-input__wrapper) {
+    background: rgba(11, 30, 58, 0.9);
+    box-shadow: 0 0 0 1px rgba(33, 212, 253, 0.25) inset;
+  }
+  :global(.month-picker .el-input__inner) {
+    color: #9cc4e8;
+  }
+  :global(.month-picker .el-input__prefix) {
+    color: #7fa8cf;
+  }
+  /* 大屏遮罩 z-index 是 2500，Element Plus 弹层默认在它下面；
+     不抬高层级的话月份面板会被整块大屏盖住，看得见输入框却选不了月份。 */
+  :global(.month-picker-popper) {
+    z-index: 3000 !important;
+    --el-bg-color-overlay: #0b1e3a;
+    --el-text-color-regular: #cfe3ff;
+    --el-text-color-primary: #eaf6ff;
+    --el-border-color-light: rgba(33, 212, 253, 0.18);
+    --el-fill-color-light: rgba(33, 212, 253, 0.12);
+    --el-color-primary: #21d4fd;
   }
   .corp {
     font-size: 15px;
@@ -413,6 +487,12 @@
     border-left: 3px solid #21d4fd;
     margin-bottom: 8px;
     flex: 0 0 auto;
+  }
+  .p-tip {
+    margin-left: 8px;
+    font-size: 11px;
+    color: #e6a23c;
+    font-weight: 400;
   }
   .kpis {
     display: grid;

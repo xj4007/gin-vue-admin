@@ -7,11 +7,6 @@
     </master-crud>
 
     <el-drawer v-model="drawer" :title="`工序步骤 — ${current?.name || ''}`" size="min(960px, 100vw)">
-      <div v-if="router.hasRoute('dictionary')" class="mb-3 flex justify-end">
-        <el-button link type="primary" @click="router.push({ name: 'dictionary' })">
-          管理工序设备类型
-        </el-button>
-      </div>
       <el-table v-loading="loading" :data="steps" border size="small">
         <el-table-column type="index" width="46" align="center" />
         <el-table-column label="工序名称" min-width="140">
@@ -19,7 +14,7 @@
             <el-input v-model="row.stepName" size="small" placeholder="如 投料 / 升温 / 精馏" />
           </template>
         </el-table-column>
-        <el-table-column label="设备类型" width="130">
+        <el-table-column label="设备分类" width="130">
           <template #default="{ row }">
             <el-select v-model="row.deviceClass" size="small" clearable filterable style="width: 100%">
               <el-option
@@ -70,7 +65,6 @@
 
 <script setup>
   import { ref } from 'vue'
-  import { useRouter } from 'vue-router'
   import { ElMessage } from 'element-plus'
   import service from '@/utils/request'
   import MasterCrud from '@/plugin/energy/components/masterCrud/index.vue'
@@ -79,7 +73,6 @@
 
   defineOptions({ name: 'ChemRoute' })
 
-  const router = useRouter()
   const drawer = ref(false)
   const saving = ref(false)
   const loading = ref(false)

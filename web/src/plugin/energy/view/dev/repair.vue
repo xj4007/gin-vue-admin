@@ -3,22 +3,27 @@
 </template>
 
 <script setup>
+  import { computed } from 'vue'
   import MasterCrud from '@/plugin/energy/components/masterCrud/index.vue'
   import { makeCrudApi } from '@/plugin/energy/api/crud'
   import { toOptions } from '@/plugin/energy/constants'
+  import { useDeviceTypes } from '@/plugin/energy/composables/useDeviceTypes'
 
   defineOptions({ name: 'DevRepair' })
 
   const STATUSES = ['待处理', '维修中', '已修复', '已关闭']
   const FAULT_TYPES = ['磨损老化', '电气仪表', '操作原因', '工艺原因', '设备腐蚀', '维护保养']
+  // 设备类型取字典表 device_type，和设备台账同一份来源
+  const { deviceTypeOptions } = useDeviceTypes()
 
-  const config = {
+  const config = computed(() => ({
     title: '维修单',
     api: makeCrudApi('devRepair'),
     dialogWidth: '720px',
     columns: [
       { prop: 'code', label: '维修单号', width: 140 },
       { prop: 'deviceId', label: '设备', type: 'device', width: 150 },
+      { prop: 'deviceType', label: '设备类型', type: 'deviceType', width: 100 },
       { prop: 'reportAt', label: '报修时间', width: 140 },
       { prop: 'faultType', label: '故障类别', width: 110 },
       { prop: 'faultDesc', label: '故障现象', minWidth: 180 },
@@ -35,6 +40,7 @@
     searchFields: [
       { prop: 'keyword', label: '关键字', placeholder: '单号 / 故障现象' },
       { prop: 'deviceId', label: '设备', type: 'device' },
+      { prop: 'deviceType', label: '设备类型', type: 'select', options: deviceTypeOptions.value },
       { prop: 'status', label: '状态', type: 'select', options: toOptions(STATUSES) },
       { prop: 'dateRange', label: '报修日期', type: 'daterange' }
     ],
@@ -54,5 +60,5 @@
       { prop: 'cost', label: '维修费用(元)', type: 'number', span: 12 },
       { prop: 'remark', label: '备注', type: 'textarea' }
     ]
-  }
+  }))
 </script>

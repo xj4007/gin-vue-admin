@@ -249,7 +249,7 @@
       <el-table :data="lines" border size="small" max-height="420">
         <el-table-column type="index" width="46" align="center" />
         <el-table-column
-          v-for="f in config.lineFields || []"
+          v-for="f in editLineFields"
           :key="f.prop"
           :label="f.label"
           :width="f.width"
@@ -443,6 +443,15 @@
   const searchFields = computed(() => props.config.searchFields || [])
   const search = reactive({})
 
+  // 编辑弹窗的明细列：带 editHidden 的字段不显示，但仍参与回显和保存。
+  // 仓库/仓位/库存/原料批号这类由工单自动带出的字段，编辑时不需要人工改，
+  // 直接从配置里删掉又会在保存时丢掉原值（后端要求仓库/仓位必填），所以只隐藏。
+  // 新增时仍然全部显示：第一次开单要选来源仓库/仓位和原料批号。
+  const editLineFields = computed(() => {
+    const fields = props.config.lineFields || []
+    return currentId.value ? fields.filter((f) => !f.editHidden) : fields
+  })
+
   const base = computed(() => props.config.path)
   // 按钮权限：后端按角色把该菜单已授权的按钮挂到路由 meta.btns（形如 { view: 1000 }）。
   // 只有后端给该菜单配了 view 按钮并授权给当前角色，「查看」才会出现。
@@ -509,15 +518,21 @@
     return m ? `${m.code} ${m.name}` : '—'
   }
 
-  // 选中物料后自动带出单位、类别、规格
-  const onMaterialChange = (row) => {
+  // 选中物料后自动带出单位、类别、规格。
+  // 明细表里没有类别/规格/单位这三项（它们是物料主数据的属性，不是单据数据），
+  // 所以编辑回显和选料都要按 materialId 现查一次，否则弹窗只显示「—」。
+  const fillFromMaterial = (row, overwrite = false) => {
+    if (!row?.materialId) return
     const pool = [...options.material, ...options.materialRaw, ...options.materialProduct]
     const m = pool.find((x) => x.ID === row.materialId)
     if (!m) return
-    if (!row.unit) row.unit = m.unit
-    row.category = m.category
-    row.spec = m.spec
+    const has = (prop) => (props.config.lineFields || []).some((f) => f.prop === prop)
+    if (has('unit') && !row.unit) row.unit = m.unit
+    if (has('category') && (overwrite || !row.category)) row.category = m.category
+    if (has('spec') && (overwrite || !row.spec)) row.spec = m.spec
   }
+
+  const onMaterialChange = (row) => fillFromMaterial(row, true)
 
   // 换仓库时清掉仓位，否则会留下不属于新仓库的仓位
   const onWarehouseChange = (row) => {
@@ -622,6 +637,7 @@
           ;(props.config.lineFields || []).forEach((f) => {
             o[f.prop] = l[f.prop] ?? (f.type === 'number' ? 0 : '')
           })
+          fillFromMaterial(o)
           return o
         })
       : [blankLine()]
@@ -663,6 +679,7 @@
         ;(props.config.lineFields || []).forEach((f) => {
           o[f.prop] = l[f.prop] ?? ''
         })
+        fillFromMaterial(o)
         return o
       })
     } finally {

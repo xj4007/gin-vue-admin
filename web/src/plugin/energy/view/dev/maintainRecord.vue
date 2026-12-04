@@ -64,12 +64,13 @@
 </template>
 
 <script setup>
-  import { ref } from 'vue'
+  import { computed, ref } from 'vue'
   import { ElMessage } from 'element-plus'
   import MasterCrud from '@/plugin/energy/components/masterCrud/index.vue'
   import { makeCrudApi } from '@/plugin/energy/api/crud'
   import service from '@/utils/request'
   import { toOptions } from '@/plugin/energy/constants'
+  import { useDeviceTypes } from '@/plugin/energy/composables/useDeviceTypes'
 
   defineOptions({ name: 'DevMaintainRecord' })
 
@@ -78,6 +79,8 @@
   const viewVisible = ref(false)
   const viewLoading = ref(false)
   const viewItems = ref([])
+  // 设备类型取字典表 device_type，和设备台账同一份来源
+  const { deviceTypeOptions } = useDeviceTypes()
 
   const resetRecordItems = () => {
     recordItems.value = []
@@ -122,9 +125,13 @@
     }
   }
 
+  // 费用为 0（或没填）表示这次维保没产生费用，列表/详情统一显示「-」而不是 0，
+  // 免得看板上「0 元」和「没记录」混成一片。
+  const costText = (row) => (Number(row.cost) ? row.cost : '-')
+
   // 登记执行后自动把计划「下次到期日」顺延一个周期，所以不允许编辑，
   // 删掉重录即可（删除时也会重算计划的到期日）。
-  const config = {
+  const config = computed(() => ({
     title: '维保记录',
     api: makeCrudApi('devMaintainRecord'),
     edit: false,
@@ -134,14 +141,16 @@
     columns: [
       { prop: 'planId', label: '维保计划', type: 'remote', source: 'devMaintainPlan', minWidth: 230 },
       { prop: 'deviceId', label: '设备', type: 'device', width: 150 },
+      { prop: 'deviceType', label: '设备类型', type: 'deviceType', width: 100 },
       { prop: 'executeDate', label: '执行日期', width: 120 },
       { prop: 'executor', label: '执行人', width: 100 },
       { prop: 'result', label: '结果', width: 100 },
-      { prop: 'cost', label: '费用(元)', width: 110, align: 'right' },
+      { prop: 'cost', label: '费用(元)', width: 110, align: 'right', formatter: costText },
       { prop: 'content', label: '实际保养内容', minWidth: 180 }
     ],
     searchFields: [
       { prop: 'deviceId', label: '设备', type: 'device' },
+      { prop: 'deviceType', label: '设备类型', type: 'select', options: deviceTypeOptions.value },
       { prop: 'planId', label: '计划', type: 'remote', source: 'devMaintainPlan' },
       { prop: 'dateRange', label: '执行日期', type: 'daterange' }
     ],
@@ -185,7 +194,7 @@
       })
       if (saveRes.code !== 0) throw new Error(saveRes.msg || '检查项结果保存失败')
     }
-  }
+  }))
 </script>
 
 <style scoped>

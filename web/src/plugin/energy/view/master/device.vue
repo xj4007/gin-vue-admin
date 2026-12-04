@@ -87,12 +87,18 @@
   import MasterCrud from '@/plugin/energy/components/masterCrud/index.vue'
   import { makeCrudApi } from '@/plugin/energy/api/crud'
   import service from '@/utils/request'
-  import { DEVICE_CLASSES, DEVICE_TYPES, toOptions } from '@/plugin/energy/constants'
+  import { toOptions } from '@/plugin/energy/constants'
   import { useEnergyTypes } from '@/plugin/energy/composables/useEnergyTypes'
+  import { useDeviceTypes } from '@/plugin/energy/composables/useDeviceTypes'
+  import { useDeviceClasses } from '@/plugin/energy/composables/useDeviceClasses'
 
   defineOptions({ name: 'EnergyDevice' })
 
   const { energyTypeOptions } = useEnergyTypes()
+  // 设备类型以字典「设备类型(device_type)」为准，与维保计划/记录/维修列表的筛选同一份来源
+  const { deviceTypeOptions } = useDeviceTypes()
+  // 设备分类以字典「设备分类(device_class)」为准，与工艺路线工序步骤同一份来源
+  const { deviceClassOptions } = useDeviceClasses()
 
   // ---- 查看详情里的关联记录（只读，不提供任何写操作） ----
   const relatedTab = ref('maintain')
@@ -175,8 +181,8 @@
     searchFields: [
       { prop: 'keyword', label: '关键字', placeholder: '设备名称 / 编号' },
       { prop: 'areaId', label: '区域', type: 'area' },
-      { prop: 'deviceClass', label: '分类', type: 'select', options: toOptions(DEVICE_CLASSES) },
-      { prop: 'deviceType', label: '用途类型', type: 'select', options: toOptions(DEVICE_TYPES) },
+      { prop: 'deviceClass', label: '分类', type: 'select', options: deviceClassOptions.value },
+      { prop: 'deviceType', label: '设备类型', type: 'select', options: deviceTypeOptions.value },
       { prop: 'status', label: '状态', type: 'select', options: toOptions(['运行', '待机', '故障', '维保', '停用']) }
     ],
     fields: [
@@ -186,17 +192,17 @@
         prop: 'deviceClass',
         label: '设备分类',
         type: 'select',
-        options: toOptions(DEVICE_CLASSES),
+        options: deviceClassOptions.value,
         span: 12,
-        tip: '化工专业分类：反应釜/精馏塔/储罐/换热器…。生产订单和投料单按这个关联生产设备'
+        tip: '取字典「设备分类」(device_class)：反应釜/精馏塔/储罐/换热器…；生产订单和投料单按这个关联生产设备，要给下拉加值请到「系统管理 → 字典管理」维护'
       },
       {
         prop: 'deviceType',
-        label: '用途类型',
+        label: '设备类型',
         type: 'select',
-        options: toOptions(DEVICE_TYPES),
+        options: deviceTypeOptions.value,
         span: 12,
-        tip: '能源侧分类：生产设备/动力设备/暖通设备…，决定能耗模型的默认班制'
+        tip: '取字典「设备类型」(device_type)：生产设备/动力设备/暖通设备…，决定能耗模型的默认班制；要给下拉加值请到「系统管理 → 字典管理」维护'
       },
       { prop: 'deptId', label: '所属部门', type: 'dept', span: 12 },
       { prop: 'areaId', label: '所属区域', type: 'area', span: 12 },

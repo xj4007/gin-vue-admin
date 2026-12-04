@@ -6,7 +6,7 @@
       </template>
       <div style="margin-top: 4px; line-height: 1.8; font-size: 12px">
         选择时间范围后，系统会重建主数据缺失项，并按真实业务顺序生成
-        采购 → 生产计划/工单/领料/投料/报工/退料/入库/联副产品 → 质量检验 → 销售/库存/成本 → 能源/设备/报警。
+        采购 → 生产计划/工单/领料/投料/报工/退料/入库/联副产品 → 质量检验 → 销售/库存/成本 → 能源/设备/提醒。
       </div>
     </el-alert>
 
@@ -62,9 +62,9 @@
             </el-form-item>
           </el-col>
           <el-col :span="10">
-            <el-form-item label="报警扫描">
+            <el-form-item label="提醒扫描">
               <el-switch v-model="form.scanAlarm" />
-              <span class="hint">按能源阈值生成历史报警记录</span>
+              <span class="hint">按能源阈值生成历史提醒记录</span>
             </el-form-item>
           </el-col>
         </el-row>
@@ -216,8 +216,8 @@
     },
     {
       group: '能源与设备',
-      menus: '用量录入 / 光伏发电 / 能耗分析 / 费用分析 / 报警记录 / 驾驶舱 / 设备状态 / 维保 / 维修 / 预测性维护',
-      detail: '每日四类能源、区域分表、光伏、设备状态流水、维保/维修、历史报警。'
+      menus: '用量录入 / 光伏发电 / 能耗分析 / 费用分析 / 提醒记录 / 驾驶舱 / 设备状态 / 维保 / 维修 / 预测性维护',
+      detail: '每日四类能源、区域分表、光伏、设备状态流水、维保/维修、历史提醒。'
     },
     {
       group: '管理端全链路',

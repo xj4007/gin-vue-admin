@@ -16,7 +16,7 @@
   // 设备异常类规则（功率因数/电压/电流）当前没有数据源，可以配但永远不会触发，
   // 列表里明确标出来，避免客户以为配了就生效。
   const config = computed(() => ({
-    title: '报警规则',
+    title: '提醒规则',
     api: alarmRuleApi,
     dialogWidth: '680px',
     columns: [
@@ -95,7 +95,7 @@
       { prop: 'unit', label: '单位', span: 12, placeholder: '留空自动按能源类型填' },
       {
         prop: 'level',
-        label: '报警级别',
+        label: '提醒级别',
         type: 'select',
         options: toOptions(ALARM_LEVELS),
         default: '一般',

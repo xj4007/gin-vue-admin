@@ -37,7 +37,7 @@
               <div><span>综合能耗</span><b>{{ fmt(map.totalTce, 2) }}<i>tce</i></b></div>
               <div><span>能源费用</span><b>{{ fmt(map.totalCost, 0) }}<i>元</i></b></div>
               <div><span>厂区区域</span><b>{{ (map.areas || []).length }}<i>个</i></b></div>
-              <div><span>待处理报警</span><b :class="{ warn: pending > 0 }">{{ pending }}<i>条</i></b></div>
+              <div><span>待处理提醒</span><b :class="{ warn: pending > 0 }">{{ pending }}<i>条</i></b></div>
             </div>
           </div>
 
