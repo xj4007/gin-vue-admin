@@ -75,16 +75,19 @@ type DevMaintainPlan struct {
 func (DevMaintainPlan) TableName() string { return "dev_maintain_plan" }
 
 // DevMaintainRecord 维保执行记录。执行后会把计划的 LastDate/NextDate 往前推一个周期。
+//
+// Cost 用指针而不是 float64：NULL 表示「没填费用」，0 表示「填了 0 元」，
+// 两者语义不同（列表上空值显示「-」，0 显示 0），非指针扫出来都是 0 分不清。
 type DevMaintainRecord struct {
 	global.GVA_MODEL
-	PlanID      uint    `json:"planId" form:"planId" gorm:"column:plan_id;comment:计划ID;index"`
-	DeviceID    uint    `json:"deviceId" form:"deviceId" gorm:"column:device_id;comment:设备ID;index"`
-	ExecuteDate string  `json:"executeDate" form:"executeDate" gorm:"column:execute_date;comment:执行日期YYYY-MM-DD;size:10;index"`
-	Executor    string  `json:"executor" form:"executor" gorm:"column:executor;comment:执行人;size:50"`
-	Result      string  `json:"result" form:"result" gorm:"column:result;comment:执行结果;size:20"`
-	Cost        float64 `json:"cost" form:"cost" gorm:"column:cost;comment:费用元;type:decimal(12,2)"`
-	Content     string  `json:"content" form:"content" gorm:"column:content;comment:实际保养内容;size:500"`
-	Remark      string  `json:"remark" form:"remark" gorm:"column:remark;comment:备注;size:255"`
+	PlanID      uint     `json:"planId" form:"planId" gorm:"column:plan_id;comment:计划ID;index"`
+	DeviceID    uint     `json:"deviceId" form:"deviceId" gorm:"column:device_id;comment:设备ID;index"`
+	ExecuteDate string   `json:"executeDate" form:"executeDate" gorm:"column:execute_date;comment:执行日期YYYY-MM-DD;size:10;index"`
+	Executor    string   `json:"executor" form:"executor" gorm:"column:executor;comment:执行人;size:50"`
+	Result      string   `json:"result" form:"result" gorm:"column:result;comment:执行结果;size:20"`
+	Cost        *float64 `json:"cost" form:"cost" gorm:"column:cost;comment:费用元,空=未填;type:decimal(12,2)"`
+	Content     string   `json:"content" form:"content" gorm:"column:content;comment:实际保养内容;size:500"`
+	Remark      string   `json:"remark" form:"remark" gorm:"column:remark;comment:备注;size:255"`
 }
 
 func (DevMaintainRecord) TableName() string { return "dev_maintain_record" }

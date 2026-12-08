@@ -114,8 +114,8 @@
           </div>
 
           <div class="panel" style="height: 330px">
-            <div class="p-title">提醒动态</div>
-            <div v-if="!recent.length" class="empty">暂无提醒</div>
+            <div class="p-title">提醒动态<span class="p-tip">按提醒规则自动生成 · 每日 00:10 扫描</span></div>
+            <div v-if="!recent.length" class="empty">暂无触发的提醒记录</div>
             <ul class="alarm-list">
               <li
                 v-for="(a, i) in recent"

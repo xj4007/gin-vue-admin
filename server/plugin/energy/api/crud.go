@@ -97,7 +97,11 @@ func crudModule[M any](o crudOpts[M]) []Route {
 			response.FailWithMessage(err.Error(), c)
 			return
 		}
-		// 把路径上的 ID 暴露给 prepare，否则唯一性校验会把记录自身也算进去
+		// 前端约定 ID 走 query（?ID=），请求体里不带 ID；这里既写回模型
+		// （prepare 里读 m.ID 的「排除自身」校验要用），也放进 context
+		// （RecordID(c, ...) 的通用取值入口）。少了这一步，编辑任何已存在的
+		// 记录都会被自己的唯一性校验判成重复，报「xxx 已存在」。
+		setHeaderID(&m, id)
 		c.Set("crudID", id)
 		if !runPrepare(c, &m) {
 			return

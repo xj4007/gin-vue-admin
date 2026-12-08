@@ -866,7 +866,7 @@ func mkSimProduction(refs *simRefs, b simBatch, complete bool, periodEnd time.Ti
 			if mid := refs.material[codes[rnd.Intn(len(codes))]]; mid > 0 {
 				_ = tx.Create(&model.MfgByproduct{
 					OrderID: order.ID, MaterialID: mid,
-					Qty: roundN(outQty*(0.04+rnd.Float64()*0.05), 4),
+					Qty:  roundN(outQty*(0.04+rnd.Float64()*0.05), 4),
 					Unit: "吨", BatchNo: batchNo,
 					ShareRatio: roundN(0.05+rnd.Float64()*0.1, 4),
 					Remark:     "模拟数据",
@@ -1183,7 +1183,7 @@ func generateSimulationDevHistory(r *SimulationRange, rnd *rand.Rand) error {
 		if err := global.GVA_DB.Create(&model.DevMaintainRecord{
 			PlanID: plan.ID, DeviceID: dev.ID,
 			ExecuteDate: last.Format("2006-01-02"), Executor: "王师傅",
-			Result: "正常", Cost: float64(300 + rnd.Intn(1200)),
+			Result: "正常", Cost: float64Ptr(float64(300 + rnd.Intn(1200))),
 			Content: "按计划完成保养，更换密封件",
 		}).Error; err != nil {
 			return err
@@ -1201,14 +1201,14 @@ func generateSimulationDevHistory(r *SimulationRange, rnd *rand.Rand) error {
 		down := 60 + rnd.Intn(300)
 		order := model.DevRepairOrder{
 			Code: fmt.Sprintf("WX-%04d", 2001+i), DeviceID: dev.ID,
-			ReportAt: d.Format("2006-01-02") + " 09:00",
-			Reporter: "当班操作工",
-			FaultType: []string{"机械故障", "电气故障", "密封故障"}[rnd.Intn(3)],
-			FaultDesc: faults[rnd.Intn(len(faults))],
-			FaultCause: "长期运行部件磨损",
-			Solution: "更换备件并重新调试",
-			Repairer: "李师傅",
-			FixedAt: d.Add(time.Duration(down) * time.Minute).Format("2006-01-02 15:04"),
+			ReportAt:    d.Format("2006-01-02") + " 09:00",
+			Reporter:    "当班操作工",
+			FaultType:   []string{"机械故障", "电气故障", "密封故障"}[rnd.Intn(3)],
+			FaultDesc:   faults[rnd.Intn(len(faults))],
+			FaultCause:  "长期运行部件磨损",
+			Solution:    "更换备件并重新调试",
+			Repairer:    "李师傅",
+			FixedAt:     d.Add(time.Duration(down) * time.Minute).Format("2006-01-02 15:04"),
 			DownMinutes: down, Cost: float64(500 + rnd.Intn(4000)),
 			Status: model.RepairFixed, Remark: "模拟数据",
 		}
@@ -1427,7 +1427,7 @@ func generateSimulationAlarms(r *SimulationRange) []string {
 		rec := model.AlarmRecord{
 			RuleID: first.ID, RuleName: first.Name, AlarmType: first.RuleType,
 			Level: first.Level, PeriodDesc: r.End.Format("2006-01-02"),
-			ActualValue: roundN(first.ThresholdValue*1.25, 2),
+			ActualValue:    roundN(first.ThresholdValue*1.25, 2),
 			ThresholdValue: first.ThresholdValue, Unit: first.Unit,
 			TriggeredAt: at, Status: model.AlarmPending,
 		}
@@ -1528,7 +1528,6 @@ func generateSimulationReturns(r *SimulationRange, rnd *rand.Rand) []string {
 	}
 	return warnings
 }
-
 
 // syncSimulationPlanStatuses 按工单执行情况回写计划状态。
 // 直接复用线上的推导规则：工单全部完成入库时计划才是「已完成」，

@@ -125,9 +125,13 @@
     }
   }
 
-  // 费用为 0（或没填）表示这次维保没产生费用，列表/详情统一显示「-」而不是 0，
-  // 免得看板上「0 元」和「没记录」混成一片。
-  const costText = (row) => (Number(row.cost) ? row.cost : '-')
+  // 费用只有「没填」才显示「-」：后端 cost 是可空数值，NULL 表示没填，0 表示确实花了 0 元。
+  // 注意不能用 Number(row.cost) 判断，那样会把用户填的 0 也吞掉。
+  const costText = (row) => {
+    const v = row.cost
+    if (v === null || v === undefined || v === '') return '-'
+    return v
+  }
 
   // 登记执行后自动把计划「下次到期日」顺延一个周期，所以不允许编辑，
   // 删掉重录即可（删除时也会重算计划的到期日）。
@@ -166,7 +170,8 @@
       { prop: 'executeDate', label: '执行日期', type: 'date', required: true, span: 12 },
       { prop: 'executor', label: '执行人', span: 12 },
       { prop: 'result', label: '结果', type: 'select', options: toOptions(['正常', '异常', '需跟进']), default: '正常', span: 12 },
-      { prop: 'cost', label: '费用(元)', type: 'number', span: 12 },
+      // nullable：不填就提交 null（列表显示「-」），填 0 则如实保存 0
+      { prop: 'cost', label: '费用(元)', type: 'number', nullable: true, span: 12 },
       { prop: 'content', label: '实际保养内容', type: 'textarea' },
       { prop: 'remark', label: '备注', type: 'textarea' }
     ],

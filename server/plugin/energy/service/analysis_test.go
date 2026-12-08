@@ -63,6 +63,28 @@ func seedBase(t *testing.T, db *gorm.DB) {
 	db.Create(&model.Enterprise{Name: "测试企业", TotalArea: 25000, EmployeeCount: 100})
 }
 
+// 企业档案「总建筑面积」为空时，单位面积能耗应退回区域主数据面积合计，
+// 不能因为一个空字段让大屏显示 0。
+func TestOverviewAreaIntensityFallsBackToAreaMaster(t *testing.T) {
+	db := setupImportDB(t)
+	db.Create(&model.Factor{EnergyType: model.EnergyElectricity, CoalFactor: 0.1229, CoalUnit: "kgce/kWh", EffectiveDate: "1970-01-01"})
+	db.Create(&model.EnergyPrice{Code: "P1", Name: "电", EnergyType: model.EnergyElectricity, PriceType: "单一费率", Price: 0.6, Unit: "元/kWh", EffectiveDate: "1970-01-01"})
+	db.Create(&model.Enterprise{Name: "测试企业", TotalArea: 0, EmployeeCount: 100})
+	db.Create(&model.Area{Code: "A1", Name: "一号厂房", AreaM2: 4000})
+	db.Create(&model.Area{Code: "A2", Name: "二号厂房", AreaM2: 2000})
+	db.Create(&model.EnergyDaily{StatDate: "2025-04-01", EnergyType: model.EnergyElectricity, UsageAmount: 1000})
+
+	ov, err := GetOverview("2025-04-01", "2025-04-01", nil)
+	if err != nil {
+		t.Fatalf("取总览失败: %v", err)
+	}
+	// 1000 kWh × 0.1229 kgce/kWh = 122.9 kgce；区域面积合计 6000 m²
+	want := 122.9 / 6000
+	if !closeTo(ov.AreaIntensity, want, 1e-9) {
+		t.Errorf("单位面积能耗期望 %v，实际 %v", want, ov.AreaIntensity)
+	}
+}
+
 func TestAggEnergies(t *testing.T) {
 	db := setupImportDB(t)
 	seedBase(t, db)

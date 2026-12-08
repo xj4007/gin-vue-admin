@@ -368,7 +368,7 @@ func seedDemoDev(start time.Time, months int, rnd *rand.Rand) error {
 		if err := global.GVA_DB.Create(&model.DevMaintainRecord{
 			PlanID: plan.ID, DeviceID: devices[i].ID,
 			ExecuteDate: last.Format("2006-01-02"), Executor: "王师傅",
-			Result: "正常", Cost: float64(300 + rnd.Intn(900)),
+			Result: "正常", Cost: float64Ptr(float64(300 + rnd.Intn(900))),
 			Content: "按计划完成保养",
 		}).Error; err != nil {
 			return err

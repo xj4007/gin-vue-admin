@@ -129,7 +129,7 @@ func TestMaintainPlanNextDateAndExecute(t *testing.T) {
 	}
 
 	// 登记执行 → 到期日顺延一个周期
-	rec := model.DevMaintainRecord{PlanID: plan.ID, ExecuteDate: "2026-02-05", Executor: "王师傅", Cost: 500}
+	rec := model.DevMaintainRecord{PlanID: plan.ID, ExecuteDate: "2026-02-05", Executor: "王师傅", Cost: float64Ptr(500)}
 	if err := ExecuteMaintain(&rec); err != nil {
 		t.Fatalf("登记维保失败: %v", err)
 	}
@@ -314,5 +314,67 @@ func TestDeviceDashboardFallsBackToCurrentStatusWithoutLogs(t *testing.T) {
 	}
 	if !closeTo(rates["EQ-IDLE"], 0, 1e-4) {
 		t.Errorf("待机设备运开率期望 0，实际 %v", rates["EQ-IDLE"])
+	}
+}
+
+// 维保费用「没填」和「填了 0」必须能区分：
+// NULL 表示没填（列表显示「-」），0.00 表示确实花了 0 元（列表显示 0）。
+func TestMaintainRecordCostNullVsZero(t *testing.T) {
+	db := setupImportDB(t)
+	dev := seedDevice(t, "EQ-COST", model.DevStatusRunning, "生产设备")
+	plan := model.DevMaintainPlan{Code: "WB-COST", Name: "费用口径", DeviceID: dev.ID, CycleDays: 30}
+	if err := PrepareMaintainPlan(&plan); err != nil {
+		t.Fatalf("计划校验失败: %v", err)
+	}
+	if err := db.Create(&plan).Error; err != nil {
+		t.Fatalf("建计划失败: %v", err)
+	}
+
+	// 1) 不填费用 → 库里应为 NULL
+	noCost := model.DevMaintainRecord{PlanID: plan.ID, ExecuteDate: "2026-03-01", Executor: "甲"}
+	if err := ExecuteMaintain(&noCost); err != nil {
+		t.Fatalf("登记（未填费用）失败: %v", err)
+	}
+	if noCost.Cost != nil {
+		t.Errorf("未填费用应保存为 NULL，实际 %v", *noCost.Cost)
+	}
+
+	// 2) 填 0 → 库里应为 0
+	zero := model.DevMaintainRecord{PlanID: plan.ID, ExecuteDate: "2026-03-02", Executor: "乙", Cost: float64Ptr(0)}
+	if err := ExecuteMaintain(&zero); err != nil {
+		t.Fatalf("登记（费用 0）失败: %v", err)
+	}
+	if zero.Cost == nil || *zero.Cost != 0 {
+		t.Errorf("填 0 应保存为 0，实际 %v", zero.Cost)
+	}
+
+	// 3) 普通金额
+	paid := model.DevMaintainRecord{PlanID: plan.ID, ExecuteDate: "2026-03-03", Executor: "丙", Cost: float64Ptr(320.5)}
+	if err := ExecuteMaintain(&paid); err != nil {
+		t.Fatalf("登记（费用 320.5）失败: %v", err)
+	}
+
+	// 重查回写：NULL / 0 / 320.5 各自还原，不能混
+	var rows []model.DevMaintainRecord
+	if err := db.Where("plan_id = ?", plan.ID).Order("execute_date asc").Find(&rows).Error; err != nil {
+		t.Fatalf("查询失败: %v", err)
+	}
+	if len(rows) != 3 {
+		t.Fatalf("应有 3 条记录，实际 %d", len(rows))
+	}
+	if rows[0].Cost != nil {
+		t.Errorf("未填费用读回应为 nil，实际 %v", *rows[0].Cost)
+	}
+	if rows[1].Cost == nil || *rows[1].Cost != 0 {
+		t.Errorf("费用 0 读回应为 0，实际 %v", rows[1].Cost)
+	}
+	if rows[2].Cost == nil || *rows[2].Cost != 320.5 {
+		t.Errorf("费用 320.5 读回应为 320.5，实际 %v", rows[2].Cost)
+	}
+
+	// 4) 负数仍然要拒绝
+	neg := model.DevMaintainRecord{PlanID: plan.ID, ExecuteDate: "2026-03-04", Executor: "丁", Cost: float64Ptr(-1)}
+	if err := ExecuteMaintain(&neg); err == nil {
+		t.Errorf("负数费用应被拒绝")
 	}
 }

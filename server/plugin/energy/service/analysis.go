@@ -214,8 +214,9 @@ func unitScale(usageUnit, factorUnit string) float64 {
 // plantLevel 只要全厂总表行。
 //
 // ent_energy_daily 里同时存两类数据：
-//   area_id = 0  全厂总表读数（权威，对外报送用这个）
-//   area_id > 0  区域/车间分表读数（只用于分摊，不能和总表相加）
+//
+//	area_id = 0  全厂总表读数（权威，对外报送用这个）
+//	area_id > 0  区域/车间分表读数（只用于分摊，不能和总表相加）
 //
 // 任何「全厂总量」都必须加这个条件，否则区域数据和总表会被重复累加，
 // 算出来的能耗直接翻倍。
@@ -443,6 +444,20 @@ func scopeShareSum(scope []uint, shares map[uint]float64) float64 {
 
 // ---- 对外查询 ----
 
+// totalAreaForIntensity 取强度指标的分母面积。
+// 企业档案的「总建筑面积」允许为空（甲方模板里经常没填），此时退回区域主数据面积合计；
+// 两边都没有才返回 0，避免大屏「单位面积能耗」被错误显示成 0。
+func totalAreaForIntensity(ent model.Enterprise) (float64, error) {
+	if ent.TotalArea > 0 {
+		return ent.TotalArea, nil
+	}
+	var total float64
+	err := global.GVA_DB.Model(&model.Area{}).
+		Select("COALESCE(SUM(area_m2),0)").
+		Scan(&total).Error
+	return total, err
+}
+
 // GetOverview 总览 KPI。scope 不为 nil 时按部门能耗占比折算。
 func GetOverview(start, end string, scope []uint) (*Overview, error) {
 	energies, err := aggEnergies(start, end)
@@ -467,13 +482,18 @@ func GetOverview(start, end string, scope []uint) (*Overview, error) {
 	ov.TotalTce *= share
 	ov.TotalCost *= share
 
-	// 强度指标用企业档案做分母
+	// 强度指标的分母：企业档案总建筑面积优先，未填时退回区域面积合计；
+	// 人数仍用企业档案员工数。
 	ent, err := GetEnterprise()
 	if err != nil {
 		return nil, err
 	}
-	if ent.TotalArea > 0 {
-		ov.AreaIntensity = ov.TotalTce * 1000 / ent.TotalArea // kgce/m²
+	area, err := totalAreaForIntensity(ent)
+	if err != nil {
+		return nil, err
+	}
+	if area > 0 {
+		ov.AreaIntensity = ov.TotalTce * 1000 / area // kgce/m²
 	}
 	if ent.EmployeeCount > 0 {
 		ov.PersonIntensity = ov.TotalTce * 1000 / float64(ent.EmployeeCount)
@@ -526,7 +546,7 @@ func GetTrend(start, end, granularity string) ([]TrendPoint, error) {
 		Amount     float64
 	}
 	err := global.GVA_DB.Model(&model.EnergyDaily{}).
-		Select(expr + " as bucket, energy_type, SUM(usage_amount) as amount").
+		Select(expr+" as bucket, energy_type, SUM(usage_amount) as amount").
 		Where("stat_date >= ? AND stat_date <= ?", start, end).
 		Group(expr + ", energy_type").
 		Order("bucket asc").
@@ -721,8 +741,12 @@ func GetTargetProgress(year, month int) ([]TargetItem, error) {
 		return nil, err
 	}
 	areaIntensity := 0.0
-	if ent.TotalArea > 0 {
-		areaIntensity = totalTce * 1000 / ent.TotalArea
+	area, err := totalAreaForIntensity(ent)
+	if err != nil {
+		return nil, err
+	}
+	if area > 0 {
+		areaIntensity = totalTce * 1000 / area
 	}
 
 	items := []TargetItem{}

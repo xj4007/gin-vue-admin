@@ -360,6 +360,19 @@ func headerID[H any](h *H) uint {
 	return uint(f.Uint())
 }
 
+// setHeaderID 把路径上的 ID 写回请求体结构。
+// 前端更新接口约定 ID 走 query（?ID=），请求体里不带 ID；
+// prepare 里的「排除记录自身」唯一性校验要读模型 ID，不写回就会读到 0，
+// 把这条记录自己当成重复数据拒绝掉（编辑保存必报「已存在」）。
+func setHeaderID[H any](h *H, id uint) {
+	rv := reflect.Indirect(reflect.ValueOf(h))
+	f := rv.FieldByName("ID")
+	if !f.IsValid() || !f.CanSet() || !f.CanUint() {
+		return
+	}
+	f.SetUint(uint64(id))
+}
+
 // 通用单据模块用到的两个哨兵错误。
 // 写成变量而不是每次都 fmt.Errorf，是为了让上层能按错误类型区分处理。
 var (

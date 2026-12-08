@@ -150,12 +150,15 @@
               <!-- 自定义字段：页面用 #field-<prop> 插槽接管这块表单项。
                    典型场景是「产品」这种需要弹框多选的字段，下拉框放不下。 -->
               <slot v-if="f.type === 'custom'" :name="`field-${f.prop}`" :form="form" :field="f" />
+              <!-- f.nullable：可空数值（如维保费用）。没填就提交 null，填 0 就保存 0，
+                   不能笼统当成 0，否则「没填」和「0 元」在列表里分不开。 -->
               <el-input-number
                 v-else-if="f.type === 'number'"
                 v-model="form[f.prop]"
                 :min="f.min ?? 0"
                 :precision="f.precision ?? 2"
                 :step="f.step || 1"
+                :value-on-clear="f.nullable ? null : 0"
                 controls-position="right"
                 style="width: 100%"
               />
@@ -560,7 +563,8 @@
     ;(props.config.fields || []).forEach((f) => {
       // 数组默认值要拷一份，否则表单里 push/splice 会把字段配置改脏
       if (f.default !== undefined) m[f.prop] = Array.isArray(f.default) ? [...f.default] : f.default
-      else if (f.type === 'number') m[f.prop] = 0
+      // 可空数值默认留空（null），提交给后端就是「没填」
+      else if (f.type === 'number') m[f.prop] = f.nullable ? null : 0
       else if (f.type === 'switch') m[f.prop] = true
       else if (f.type === 'custom') m[f.prop] = f.multiple === false ? '' : []
       else if (f.type === 'dept' || f.type === 'area' || f.type === 'device' || f.type === 'select') m[f.prop] = f.multiple ? [] : ''

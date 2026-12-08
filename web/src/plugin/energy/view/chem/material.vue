@@ -146,16 +146,16 @@
 
   const newChild = reactive({ childId: 0, qty: 0, remark: '' })
 
-  // 化验指标（纯度/pH/水分）在库里是 decimal 列，历史数据未填时按 0 存。
-  // 业务上 0 就代表“没化验”，列表和详情统一显示占位符，不再露出 0。
-  const QUALITY_PROPS = ['purity', 'ph', 'moisture']
-  const qualityText = (row, prop) => {
+  // 百分比类化验指标（纯度/水分）：库里未填按 0 存，业务上 0 就是没化验，显示占位符。
+  // pH 不是百分比，0 是有效数值，保持原样显示。
+  const PERCENT_PROPS = ['purity', 'moisture']
+  const percentText = (row, prop) => {
     const v = row[prop]
     if (v === null || v === undefined || v === '' || Number(v) === 0) return '—'
     return v
   }
-  const blankQualityFields = (form) => {
-    QUALITY_PROPS.forEach((prop) => {
+  const blankPercentFields = (form) => {
+    PERCENT_PROPS.forEach((prop) => {
       if (form[prop] === 0) form[prop] = null
     })
   }
@@ -195,21 +195,15 @@
         label: '纯度%',
         width: 90,
         align: 'right',
-        formatter: (row) => qualityText(row, 'purity')
+        formatter: (row) => percentText(row, 'purity')
       },
-      {
-        prop: 'ph',
-        label: 'pH',
-        width: 80,
-        align: 'right',
-        formatter: (row) => qualityText(row, 'ph')
-      },
+      { prop: 'ph', label: 'pH', width: 80, align: 'right' },
       {
         prop: 'moisture',
         label: '水分%',
         width: 90,
         align: 'right',
-        formatter: (row) => qualityText(row, 'moisture')
+        formatter: (row) => percentText(row, 'moisture')
       },
       { prop: 'auxAttr', label: '辅助属性', minWidth: 200 },
       { prop: 'status', label: '状态', width: 80 }
@@ -290,8 +284,8 @@
       },
       { prop: 'remark', label: '备注', type: 'textarea' }
     ],
-    // 历史数据的「未填」是 0，编辑时回显成空，避免又看到 0
-    onFormOpen: (form) => blankQualityFields(form),
+    // 历史数据的「未填」是 0，纯度和水分编辑时回显成空；pH 的 0 是有效值，保持原样
+    onFormOpen: (form) => blankPercentFields(form),
     onSaved: () => invalidateOptions('material')
   }
 

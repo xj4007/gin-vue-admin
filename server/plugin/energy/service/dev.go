@@ -190,7 +190,8 @@ func ExecuteMaintain(rec *model.DevMaintainRecord) (err error) {
 	if rec.PlanID == 0 {
 		return fmt.Errorf("请选择维保计划")
 	}
-	if rec.Cost < 0 {
+	// 费用可以为空（未产生费用），填了就必须是非负数
+	if rec.Cost != nil && *rec.Cost < 0 {
 		return fmt.Errorf("费用不能为负")
 	}
 	return global.GVA_DB.Transaction(func(tx *gorm.DB) error {
@@ -736,3 +737,6 @@ func DeleteMaintainRecord(id uint) error {
 		}).Error
 	})
 }
+
+// float64Ptr 取 float64 的地址，用于给可空数值字段（如维保费用）赋值。
+func float64Ptr(v float64) *float64 { return &v }
